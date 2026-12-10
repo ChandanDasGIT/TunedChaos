@@ -359,8 +359,8 @@ void YouTubeController::playList(const QVariantList &songs, int index, const QSt
 
 // What YouTube plays after `seedPath`: more for the Mix playing, or a Mix for
 // after the Queue's / the list's last song. A local or hosted song is first
-// found on YouTube Music (the background lookup's answer, else a search);
-// none found: no Mix (an empty answer).
+// found on YouTube Music (the background lookup's answer, else
+// YtMatcher::mixSeed); none found: no Mix (an empty answer, and a notice).
 void YouTubeController::fetchMore(const QString &seedPath, bool followUp)
 {
     const ::Track *seed = m_playlist->trackForPath(seedPath);
@@ -374,15 +374,12 @@ void YouTubeController::fetchMore(const QString &seedPath, bool followUp)
     runAsync([known, local]() -> Answer {
                  std::string videoId = known;
                  if (videoId.empty()) {
-                     if (local.title.empty())
-                         return {std::vector<YtSong>{}, {}};
-                     const auto results = YtMusicClient::searchSongs(YtMatcher::searchQuery(local));
-                     if (!results)
+                     const YtMatcher::MixSeed seed = YtMatcher::mixSeed(local);
+                     if (seed.failed)
                          return {std::nullopt, {}};
-                     const auto song = YtMatcher::bestMatch(local, *results);
-                     if (!song)
+                     if (!seed.song)
                          return {std::vector<YtSong>{}, {}};
-                     videoId = song->videoId;
+                     videoId = seed.song->videoId;
                  }
                  return {YtMusicClient::upNext(videoId), videoId};
              },
@@ -397,9 +394,15 @@ void YouTubeController::fetchMore(const QString &seedPath, bool followUp)
                  for (const YtSong &song : *songs)
                      if (song.videoId != videoId)
                          tracks.push_back(trackFromMap(toVariant(song)));
-                 if (followUp)
-                     m_playlist->setFollowUp(std::move(tracks), tr("Mix – %1").arg(seedTitle), seedPath);
-                 else
+                 if (followUp) {
+                     const size_t mixSongs = tracks.size();
+                     const bool accepted =
+                         m_playlist->setFollowUp(std::move(tracks), tr("Mix – %1").arg(seedTitle), seedPath);
+                     const std::string message =
+                         YtMatcher::followUpMessage(seedTitle.toStdString(), accepted, mixSongs);
+                     if (!message.empty())
+                         emit notice(QString::fromStdString(message));
+                 } else
                      m_playlist->extendList(tracks);
              });
 }

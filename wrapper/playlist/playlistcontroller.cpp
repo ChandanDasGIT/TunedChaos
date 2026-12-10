@@ -317,20 +317,20 @@ bool PlaylistController::followUpReady() const
     return takesFollowUp() && !m_followUp.empty();
 }
 
-void PlaylistController::setFollowUp(std::vector<::Track> tracks, const QString &title, const QString &seedPath)
+bool PlaylistController::setFollowUp(std::vector<::Track> tracks, const QString &title, const QString &seedPath)
 {
     m_moreFailures = 0;
     if (seedPath != m_moreSeed || !takesFollowUp())
-        return; // asked for another list
+        return false; // asked for another list
     if (tracks.empty()) { // no Mix for it: the list just ends (and isn't asked about again)
         m_waitingForMore = false;
-        return;
+        return true;
     }
     if (m_active == &m_playlist && m_settings->listsToQueue()) {
         // The Mix grows the Queue itself: every song to come stays in sight.
         m_moreRequested = false;
         if (appendInOrder(tracks) == 0)
-            return;
+            return true;
         emit currentChanged(); // hasNext
         if (m_waitingForMore) {
             m_waitingForMore = false;
@@ -338,16 +338,17 @@ void PlaylistController::setFollowUp(std::vector<::Track> tracks, const QString 
         } else {
             queueNext();
         }
-        return;
+        return true;
     }
     m_followUp = std::move(tracks);
     m_followUpTitle = title;
     if (m_waitingForMore) {
         startFollowUp(true);
-        return;
+        return true;
     }
     emit currentChanged(); // hasNext
     queueNext();
+    return true;
 }
 
 // The Queue is over: its Mix takes over (`load` false: already playing its first song).
@@ -525,6 +526,10 @@ void PlaylistController::playIndex(int index)
     if (index < 0 || index >= count())
         return;
     activateQueue();
+    // Asks for its own Mix (an earlier song's request, answered or not, is forgotten).
+    m_moreRequested = false;
+    m_moreSeed.clear();
+    m_followUp.clear();
     changeCurrent([&] { m_playlist.select(index); });
     loadCurrent();
 }

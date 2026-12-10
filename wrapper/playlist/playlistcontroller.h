@@ -130,7 +130,8 @@ public:
     void moreFailed();
     // A Mix to go on with once the Queue / the list playing ends (the answer to
     // moreWanted(seedPath, true); none found: `tracks` empty, it just ends).
-    void setFollowUp(std::vector<::Track> tracks, const QString &title, const QString &seedPath);
+    // False: an answer for an earlier request, ignored.
+    bool setFollowUp(std::vector<::Track> tracks, const QString &title, const QString &seedPath);
     // Resuming the last session: the song is loaded paused at `positionMs`.
     // false if the song isn't there.
     bool resumeInQueue(const QString &path, qint64 positionMs);

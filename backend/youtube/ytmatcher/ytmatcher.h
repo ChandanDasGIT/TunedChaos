@@ -36,4 +36,22 @@ public:
 
     // What to search YouTube Music for.
     static std::string searchQuery(const Track &local);
+
+    // A song by one of `local`'s artists (the first one credited first), for
+    // a song YouTube Music doesn't have.
+    static std::optional<YtSong> byArtist(const Track &local, const std::vector<YtSong> &candidates);
+
+    // The song a Mix after `local` starts from: the same song on YouTube
+    // Music, else a song by its artist. Searches YouTube Music (blocking).
+    struct MixSeed
+    {
+        std::optional<YtSong> song;
+        bool failed = false; // YouTube Music couldn't be asked
+    };
+    static MixSeed mixSeed(const Track &local);
+
+    // What to tell the listener once the Mix to follow `title` was answered
+    // (`accepted`: the answer is for the song asked about, with `mixSongs`
+    // songs): nothing, or that the list will end without one.
+    static std::string followUpMessage(const std::string &title, bool accepted, size_t mixSongs);
 };

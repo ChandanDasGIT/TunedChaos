@@ -278,3 +278,52 @@ std::string YtMatcher::searchQuery(const Track &local)
     const std::vector<std::string> artists = splitArtists(local.artist);
     return artists.empty() ? local.title : local.title + " " + artists.front();
 }
+
+std::optional<YtSong> YtMatcher::byArtist(const Track &local, const std::vector<YtSong> &candidates)
+{
+    std::vector<std::string> ours;
+    for (const std::string &artist : splitArtists(local.artist))
+        if (std::string a = normalize(artist); !a.empty())
+            ours.push_back(std::move(a));
+    const auto credits = [&](const std::string &ytArtist) {
+        for (const std::string &part : splitArtists(ytArtist))
+            if (std::find(ours.begin(), ours.end(), normalize(part)) != ours.end())
+                return true;
+        return false;
+    };
+    for (const YtSong &song : candidates)
+        if (!song.artists.empty() && credits(song.artists.front()))
+            return song;
+    for (const YtSong &song : candidates)
+        if (std::any_of(song.artists.begin(), song.artists.end(), credits))
+            return song;
+    return std::nullopt;
+}
+
+YtMatcher::MixSeed YtMatcher::mixSeed(const Track &local)
+{
+    if (local.title.empty())
+        return {};
+    const auto results = YtMusicClient::searchSongs(searchQuery(local));
+    if (!results)
+        return {std::nullopt, true};
+    if (auto song = bestMatch(local, *results))
+        return {song, false};
+    if (auto song = byArtist(local, *results))
+        return {song, false};
+
+    const std::vector<std::string> artists = splitArtists(local.artist);
+    if (artists.empty())
+        return {};
+    const auto byName = YtMusicClient::searchSongs(artists.front());
+    if (!byName)
+        return {std::nullopt, true};
+    return {byArtist(local, *byName), false};
+}
+
+std::string YtMatcher::followUpMessage(const std::string &title, bool accepted, size_t mixSongs)
+{
+    if (!accepted || mixSongs > 0)
+        return {};
+    return "No YouTube Music Mix found to follow “" + title + "”";
+}
