@@ -170,6 +170,7 @@ endif()
 set_target_properties(backend PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 target_include_directories(backend PUBLIC ${CMAKE_SOURCE_DIR})
 target_compile_options(backend PRIVATE ${CMP_WARNINGS})
+target_compile_definitions(backend PRIVATE APP_VERSION="${PROJECT_VERSION}")
 target_link_libraries(backend PRIVATE
     cmp_deps
     CURL::libcurl
