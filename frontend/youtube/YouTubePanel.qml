@@ -45,20 +45,9 @@ Rectangle {
     signal closeRequested()
     signal settingsRequested()
 
-    function notice(text) {
-        toastLabel.text = text
-        toast.shown = true
-        toastTimer.restart()
-    }
-
     color: Theme.panelShade // softens the cover tint behind it
     radius: Theme.radiusCard
     border.color: Theme.border
-
-    Connections {
-        target: YouTubeController
-        function onNotice(text) { root.notice(text) }
-    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -248,41 +237,5 @@ Rectangle {
             Behavior on x { NumberAnimation { duration: Theme.animSlow; easing.type: Theme.easingPanel } }
         }
         Behavior on opacity { NumberAnimation { duration: Theme.anim } }
-    }
-
-    // Small notice at the bottom ("coming in a later phase", ...)
-    Rectangle {
-        id: toast
-
-        property bool shown: false
-
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: shown ? Theme.padding * 1.5 : -height
-        width: Math.min(parent.width - 2 * Theme.padding, toastLabel.implicitWidth + 32)
-        height: toastLabel.implicitHeight + 18
-        radius: height / 2
-        color: Theme.surfaceAlt
-        border.color: Theme.border
-        opacity: shown ? 1 : 0
-
-        Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.anim; easing.type: Theme.easing } }
-        Behavior on opacity { NumberAnimation { duration: Theme.anim } }
-
-        Label {
-            id: toastLabel
-            textFormat: Text.PlainText
-            anchors.centerIn: parent
-            width: Math.min(implicitWidth, toast.width - 24)
-            color: Theme.text
-            font.pixelSize: Theme.fontSizeSmall
-            elide: Text.ElideRight
-        }
-
-        Timer {
-            id: toastTimer
-            interval: 2600
-            onTriggered: toast.shown = false
-        }
     }
 }

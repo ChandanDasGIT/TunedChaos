@@ -1450,8 +1450,15 @@ ApplicationWindow {
         function onNotice(text) { toast.show(text) }
     }
 
+    Connections {
+        target: YouTubeController
+        function onNotice(text) { toast.show(text) }
+    }
+
+    // Above the drawers and dialogs too, so every notice is seen.
     Toast {
         id: toast
+        parent: Overlay.overlay
         bottomOffset: Theme.padding * 1.5 + window.safeBottom
     }
 
@@ -1469,6 +1476,7 @@ ApplicationWindow {
             if (PlayerController.errorString !== "")
                 toast.show(PlayerController.errorString)
         }
+        function onTrackSkipped(message) { toast.show(message) }
     }
 
     property string restoreFile: ""

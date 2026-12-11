@@ -57,6 +57,8 @@ public:
         std::function<void(const std::string &path)> trackChanged; // gapless switch to the queued track
         std::function<void()> trackFinished; // reached the end with nothing queued
         std::function<void(const std::string &)> error;
+        // A song that was to play couldn't open: go on with the next one (`message` says so).
+        std::function<void(const std::string &message)> skipped;
     };
 
     Player(std::string appName, Callbacks callbacks, StreamResolver *resolver = nullptr);
@@ -138,6 +140,9 @@ private:
     double replayGainFactor() const; // m_decodingGain in the current mode, as a multiplier
     void dipOut();                                // skip: fade what is playing out, then mute
     void reportError(const std::string &message);
+    void openFailed(const std::string &message); // reported, and kept for the skip message
+    bool brokeOff() const;  // the stream being decoded stopped before its end
+    bool resumeStream();    // ... so it is opened again where it stopped
 
     size_t pull(float *dst, size_t frames); // realtime thread
 
@@ -151,6 +156,9 @@ private:
     State m_state = State::Stopped;
     std::string m_currentPath;           // track being heard
     std::string m_nextPath;              // queued, not opened yet
+    std::string m_openError;             // why the last open failed
+    int m_failedLoads = 0;               // songs in a row that couldn't open
+    int m_resumes = 0;                   // times the song being decoded was picked up after breaking off
     std::deque<Transition> m_transitions; // opened, not heard yet
     std::vector<float> m_pending;
     size_t m_pendingOffset = 0;

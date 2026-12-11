@@ -57,6 +57,7 @@ PlaylistController::PlaylistController(PlayerController *player, SettingsControl
 
     connect(m_player, &PlayerController::trackChanged, this, &PlaylistController::onTrackChanged);
     connect(m_player, &PlayerController::trackFinished, this, &PlaylistController::onTrackFinished);
+    connect(m_player, &PlayerController::trackSkipped, this, &PlaylistController::next);
     // The song kept from a cleared Queue was stopped or replaced: forget it.
     connect(m_player, &PlayerController::sourceChanged, this, [this] {
         if (m_detached && !detachedTrack()) {

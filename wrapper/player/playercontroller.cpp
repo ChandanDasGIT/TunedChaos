@@ -66,6 +66,9 @@ PlayerController::PlayerController(QObject *parent)
     callbacks.trackFinished = [this, queued] {
         queued([this] { emit trackFinished(); });
     };
+    callbacks.skipped = [this, queued](const std::string &message) {
+        queued([this, text = QString::fromStdString(message)] { emit trackSkipped(text); });
+    };
     callbacks.error = [this, queued](const std::string &message) {
         queued([this, error = QString::fromStdString(message)] { setErrorString(error); });
     };

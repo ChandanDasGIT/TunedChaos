@@ -128,6 +128,7 @@ signals:
     void outputDeviceChanged();
     void trackFinished();
     void trackChanged(const QString &path); // gapless switch to the queued track
+    void trackSkipped(const QString &message); // a song couldn't open: on to the next one
     void seeked(qint64 positionMs);         // the user jumped to a new position
 
 private:

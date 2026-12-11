@@ -14,6 +14,9 @@ using namespace std::chrono_literals;
 constexpr size_t Channels = Decoder::OutputChannels;
 constexpr size_t RingSamples = size_t(1) << 17; // ~1.4 s of stereo at 48 kHz
 constexpr auto WakeInterval = 10ms;
+constexpr int MaxFailedLoads = 3; // songs in a row that couldn't open: then playback stops
+constexpr int MaxResumes = 3;      // a stream that breaks off is picked up again this often per song
+constexpr int64_t EarlyEndMs = 3000; // a stream that ends this much before its length broke off
 constexpr auto PositionInterval = 50ms;
 constexpr uint64_t DipFrames = Decoder::OutputRate / 5;       // skip: 0.2 s fade-out ...
 constexpr uint64_t SkipRampFrames = Decoder::OutputRate * 3 / 10; // ... and 0.3 s fade-in
@@ -133,14 +136,22 @@ void Player::handle(const Command &command)
         m_nextPath.clear();
         m_rampFrames = m_rampPos = 0;
         m_currentPath = command.path;
+        m_resumes = 0;
         if (!openPath(command.path)) {
             m_dipMuted.store(false, std::memory_order_relaxed);
             setDuration(0);
             resetTimeline(0);
             setState(State::Stopped);
             reportPosition(true);
+            // Playing on: the next song instead, unless several failed in a row
+            // (no network, YouTube refusing us) or a paused resume failed.
+            if (!command.paused && ++m_failedLoads < MaxFailedLoads && m_callbacks.skipped)
+                m_callbacks.skipped("Skipped a song that couldn't play: " + m_openError);
+            else
+                m_failedLoads = 0;
             return;
         }
+        m_failedLoads = 0;
         setDuration(m_decoder->durationMs());
         // Resuming: start where the listener left off (from the start if that fails).
         int64_t start = std::max<int64_t>(command.ms, 0);
@@ -273,6 +284,7 @@ bool Player::openNext()
 
     m_transitions.push_back({boundary, path, m_decoder->durationMs()});
     m_decoderDone = false;
+    m_resumes = 0;
     // It starts from silence and comes up (the previous track faded out).
     m_rampFrames = uint64_t(std::max(fadeMs, 0)) * Decoder::OutputRate / 1000;
     m_rampPos = 0;
@@ -295,15 +307,63 @@ bool Player::openPath(Decoder &decoder, const std::string &path)
         if (!source) {
             decoder.close();
             const std::string reason = m_resolver->lastError();
-            reportError(reason.empty() ? "Couldn't get the YouTube stream (is yt-dlp installed and up to date?)"
+            openFailed(reason.empty() ? "Couldn't get the YouTube stream (is yt-dlp installed and up to date?)"
                                        : reason);
             return false;
         }
     }
-    if (!decoder.open(*source)) {
-        reportError(decoder.errorString());
+    if (decoder.open(*source))
+        return true;
+    // YouTube may refuse a saved address before it says it expires: once more with a fresh one.
+    if (m_resolver && StreamResolver::isYouTube(path)) {
+        m_resolver->forget(path);
+        const std::optional<std::string> fresh = m_resolver->resolve(path);
+        if (!fresh) {
+            openFailed(m_resolver->lastError());
+            return false;
+        }
+        if (decoder.open(*fresh))
+            return true;
+    }
+    openFailed(decoder.errorString());
+    return false;
+}
+
+// A stream (YouTube, a music server) that stopped before its end: reading
+// failed, or (YouTube, whose lengths are exact; a server's MP3 may only
+// estimate its own) it ended well short of its length.
+bool Player::brokeOff() const
+{
+    if (!StreamResolver::isRemote(m_decodingPath))
+        return false;
+    if (m_decoder->readFailed())
+        return true;
+    if (!StreamResolver::isYouTube(m_decodingPath))
+        return false;
+    const int64_t duration = m_decoder->durationMs();
+    return duration > 0 && int64_t(m_decodedFrames * 1000 / Decoder::OutputRate) + EarlyEndMs < duration;
+}
+
+// Opens the broken stream again (YouTube: at a fresh address) where it broke off.
+bool Player::resumeStream()
+{
+    if (m_resumes >= MaxResumes) {
+        reportError("The stream kept breaking off, so the song ended early");
         return false;
     }
+    ++m_resumes;
+    const uint64_t frames = m_decodedFrames;
+    const int64_t ms = int64_t(frames * 1000 / Decoder::OutputRate);
+    if (m_resolver)
+        m_resolver->forget(m_decodingPath);
+    const std::string path = m_decodingPath;
+    if (!openPath(path))
+        return false;
+    if (ms > 0 && !m_decoder->seek(ms)) {
+        reportError(m_decoder->errorString());
+        return false;
+    }
+    m_decodedFrames = frames;
     return true;
 }
 
@@ -359,6 +419,8 @@ void Player::fillBuffer()
         applyFadeOut(m_pending);
 
         if (!more) {
+            if (brokeOff() && resumeStream())
+                continue;
             if (!m_decoder->errorString().empty())
                 reportError(m_decoder->errorString());
             m_decoderDone = true;
@@ -551,6 +613,12 @@ void Player::reportError(const std::string &message)
 {
     if (m_callbacks.error)
         m_callbacks.error(message);
+}
+
+void Player::openFailed(const std::string &message)
+{
+    m_openError = message;
+    reportError(message);
 }
 
 size_t Player::pull(float *dst, size_t frames)

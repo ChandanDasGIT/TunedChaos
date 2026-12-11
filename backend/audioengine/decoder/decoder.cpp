@@ -229,6 +229,7 @@ void Decoder::close()
     m_skipUntilMs = -1;
     m_draining = false;
     m_finished = false;
+    m_readFailed = false;
 }
 
 bool Decoder::decode(std::vector<float> &out)
@@ -266,6 +267,7 @@ bool Decoder::decode(std::vector<float> &out)
         err = av_read_frame(m_format, m_packet);
         if (err < 0) {
             // End of file (or read error): drain the decoder.
+            m_readFailed = err != AVERROR_EOF;
             m_draining = true;
             avcodec_send_packet(m_codec, nullptr);
             continue;
@@ -298,6 +300,7 @@ bool Decoder::seek(int64_t positionMs)
     m_skipUntilMs = positionMs;
     m_draining = false;
     m_finished = false;
+    m_readFailed = false;
     return true;
 }
 

@@ -144,6 +144,12 @@ void StreamResolver::prefetch(const std::string &path)
     m_changed.notify_all();
 }
 
+void StreamResolver::forget(const std::string &path)
+{
+    std::lock_guard lock(m_mutex);
+    m_cache.erase(videoId(path));
+}
+
 std::string StreamResolver::lastError() const
 {
     std::lock_guard lock(m_mutex);

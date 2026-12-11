@@ -42,6 +42,8 @@ public:
     // Blocking. Local paths come back unchanged.
     std::optional<std::string> resolve(const std::string &path);
     void prefetch(const std::string &path);
+    // The saved address for `path` was refused: the next resolve() asks yt-dlp again.
+    void forget(const std::string &path);
 
     void setCookiesBrowser(const std::string &browser);
     void setQuality(YtDlp::AudioQuality quality); // for the songs resolved from now on

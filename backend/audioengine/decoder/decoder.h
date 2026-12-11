@@ -64,6 +64,8 @@ public:
     int64_t durationMs() const;
 
     const std::string &errorString() const { return m_error; }
+    // The last decode() ended because reading failed (a stream that broke off), not at the end.
+    bool readFailed() const { return m_readFailed; }
 
 private:
     bool fail(const std::string &message, int avError = 0);
@@ -81,5 +83,6 @@ private:
     int64_t m_skipUntilMs = -1;  // after a seek: drop frames that end before this
     bool m_draining = false;
     bool m_finished = false;
+    bool m_readFailed = false;
     std::string m_error;
 };
