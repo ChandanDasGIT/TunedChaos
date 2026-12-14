@@ -367,13 +367,13 @@ ApplicationWindow {
     }
 
     // Background tone from the playing track's cover (blended by the strength
-    // set in Settings); fades on track change. Light mode blends a pastel of
+    // set in Settings; none under a fixed colour theme); fades on track change. Light mode blends a pastel of
     // the cover's color (same hue, kept light), so dark covers can't muddy it.
     readonly property color coverTone: Theme.isDark ? CoverPalette.color
                                        : Qt.hsla(CoverPalette.color.hslHue, CoverPalette.color.hslSaturation, 0.86, 1)
     property color tint: CoverPalette.hasColor
                          ? Qt.tint(Theme.background, Qt.rgba(coverTone.r, coverTone.g, coverTone.b,
-                                                             SettingsController.coverTintStrength))
+                                                             SettingsController.coverTint))
                          : Theme.background
     Behavior on tint { ColorAnimation { duration: 800; easing.type: Easing.InOutQuad } }
 

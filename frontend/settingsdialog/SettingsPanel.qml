@@ -819,6 +819,53 @@ Rectangle {
 
                             SettingsRow {
                                 Layout.fillWidth: true
+                                title: qsTr("Colour theme")
+                                description: qsTr("Cover art takes the playing song's colours; the others keep one colour.")
+                            }
+
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: 6
+
+                                Repeater {
+                                    model: SettingsController.colorThemes
+
+                                    delegate: PillButton {
+                                        id: themePill
+                                        required property var modelData
+
+                                        text: modelData.name
+                                        implicitHeight: 32
+                                        // room for the swatch on the left
+                                        leftPadding: 22
+                                        implicitWidth: nameWidth.advanceWidth + 2 * sidePadding + 22
+
+                                        TextMetrics {
+                                            id: nameWidth
+                                            text: themePill.modelData.name
+                                            font.pixelSize: Theme.fontSize
+                                            font.weight: Font.DemiBold
+                                        }
+                                        active: SettingsController.colorTheme === modelData.id
+                                        onClicked: SettingsController.colorTheme = modelData.id
+
+                                        Rectangle {
+                                            anchors.left: parent.left
+                                            anchors.leftMargin: 10
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: 14
+                                            height: 14
+                                            radius: 7
+                                            color: Theme.isDark ? themePill.modelData.dark : themePill.modelData.light
+                                            border.width: 1
+                                            border.color: Theme.border
+                                        }
+                                    }
+                                }
+                            }
+
+                            SettingsRow {
+                                Layout.fillWidth: true
                                 title: qsTr("Interface size")
                                 description: qsTr("Makes everything bigger or smaller: text, buttons, panels. Takes effect when the app starts again.")
                             }
@@ -876,6 +923,7 @@ Rectangle {
                                 Layout.fillWidth: true
                                 title: qsTr("Cover color strength")
                                 description: qsTr("How strongly the background takes the album cover's color.")
+                                enabled: SettingsController.themeFollowsCover
 
                                 RowLayout {
                                     spacing: Theme.spacing

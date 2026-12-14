@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QUrl>
 
+#include "backend/settings/settings/appearance.h"
 #include "backend/settings/settings/settings.h"
 
 #include <QJSEngine>
@@ -36,6 +37,7 @@ constexpr const char *ReplayGainKey = "playback.replayGain";
 constexpr const char *NotificationsKey = "general.notifications";
 constexpr const char *HistoryYouTubeKey = "history.youtube";
 constexpr const char *ThemeModeKey = "appearance.theme";
+constexpr const char *ColorThemeKey = "appearance.colorTheme";
 constexpr const char *CoverSizeKey = "appearance.coverSize";
 constexpr const char *SeekbarStyleKey = "appearance.seekbar";
 constexpr const char *SeekbarThumbKey = "appearance.seekbarThumb";
@@ -1250,6 +1252,56 @@ void SettingsController::setCoverTintStrength(qreal strength)
     m_settings->setDouble(TintStrengthKey, strength);
     scheduleSave();
     emit coverTintStrengthChanged();
+    emit coverTintChanged();
+}
+
+namespace {
+QColor rgb(uint32_t color)
+{
+    return QColor::fromRgb(QRgb(color));
+}
+const ColorTheme &currentTheme(const Settings &settings)
+{
+    return Appearance::colorTheme(settings.value(ColorThemeKey, Appearance::DefaultColorTheme));
+}
+} // namespace
+
+QString SettingsController::colorTheme() const
+{
+    return QString::fromStdString(currentTheme(*m_settings).id);
+}
+
+void SettingsController::setColorTheme(const QString &id)
+{
+    const std::string chosen = Appearance::colorTheme(id.toStdString()).id;
+    if (chosen == colorTheme().toStdString())
+        return;
+    m_settings->setValue(ColorThemeKey, chosen);
+    scheduleSave();
+    emit colorThemeChanged();
+    emit coverTintChanged();
+}
+
+QVariantList SettingsController::colorThemes() const
+{
+    QVariantList list;
+    for (const ColorTheme &t : Appearance::colorThemes())
+        list.append(QVariantMap{{QStringLiteral("id"), QString::fromStdString(t.id)},
+                                {QStringLiteral("name"), QString::fromStdString(t.name)},
+                                {QStringLiteral("dark"), rgb(t.darkAccent)},
+                                {QStringLiteral("light"), rgb(t.lightAccent)}});
+    return list;
+}
+
+bool SettingsController::themeFollowsCover() const { return currentTheme(*m_settings).followsCover; }
+QColor SettingsController::themeBackgroundDark() const { return rgb(currentTheme(*m_settings).darkBackground); }
+QColor SettingsController::themeBackgroundLight() const { return rgb(currentTheme(*m_settings).lightBackground); }
+QColor SettingsController::themeAccentDark() const { return rgb(currentTheme(*m_settings).darkAccent); }
+QColor SettingsController::themeAccentLight() const { return rgb(currentTheme(*m_settings).lightAccent); }
+
+qreal SettingsController::coverTint() const
+{
+    return Appearance::coverTint(colorTheme().toStdString(), coverTintStrength());
 }
 
 qreal SettingsController::interfaceScale() const

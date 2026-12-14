@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QColor>
 #include <QObject>
 #include <QStringList>
 #include <QTimer>
@@ -131,6 +132,17 @@ class SettingsController : public QObject
     Q_PROPERTY(QString folderSort READ folderSort WRITE setFolderSort NOTIFY librarySortChanged)
     // Appearance: 0 = plain dark theme, 1 = full cover color
     Q_PROPERTY(qreal coverTintStrength READ coverTintStrength WRITE setCoverTintStrength NOTIFY coverTintStrengthChanged)
+    // Colour theme: its id, the themes there are ([{ id, name, dark, light }]: the
+    // accent colours, for the swatches), and the chosen one's colours
+    Q_PROPERTY(QString colorTheme READ colorTheme WRITE setColorTheme NOTIFY colorThemeChanged)
+    Q_PROPERTY(QVariantList colorThemes READ colorThemes CONSTANT)
+    Q_PROPERTY(bool themeFollowsCover READ themeFollowsCover NOTIFY colorThemeChanged)
+    Q_PROPERTY(QColor themeBackgroundDark READ themeBackgroundDark NOTIFY colorThemeChanged)
+    Q_PROPERTY(QColor themeBackgroundLight READ themeBackgroundLight NOTIFY colorThemeChanged)
+    Q_PROPERTY(QColor themeAccentDark READ themeAccentDark NOTIFY colorThemeChanged)
+    Q_PROPERTY(QColor themeAccentLight READ themeAccentLight NOTIFY colorThemeChanged)
+    // How strongly the background takes the cover's colour (0 under a fixed theme)
+    Q_PROPERTY(qreal coverTint READ coverTint NOTIFY coverTintChanged)
     // Interface size (1 = 100%), applied at the next start; activeInterfaceScale: this run's
     Q_PROPERTY(qreal interfaceScale READ interfaceScale WRITE setInterfaceScale NOTIFY interfaceScaleChanged)
     Q_PROPERTY(qreal activeInterfaceScale READ activeInterfaceScale CONSTANT)
@@ -300,6 +312,15 @@ public:
     Q_INVOKABLE bool addLibraryExcluded(const QString &folder);
     Q_INVOKABLE void removeLibraryExcluded(const QString &folder);
     qreal coverTintStrength() const;
+    QString colorTheme() const;
+    void setColorTheme(const QString &id);
+    QVariantList colorThemes() const;
+    bool themeFollowsCover() const;
+    QColor themeBackgroundDark() const;
+    QColor themeBackgroundLight() const;
+    QColor themeAccentDark() const;
+    QColor themeAccentLight() const;
+    qreal coverTint() const;
     void setCoverTintStrength(qreal strength);
     qreal interfaceScale() const;
     void setInterfaceScale(qreal scale);
@@ -360,6 +381,8 @@ signals:
     void eqChanged();
     void ytCookiesBrowserChanged();
     void coverTintStrengthChanged();
+    void colorThemeChanged();
+    void coverTintChanged();
     void interfaceScaleChanged();
     void restartRequested();
     void coversOnlineChanged();

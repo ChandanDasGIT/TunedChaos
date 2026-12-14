@@ -16,13 +16,14 @@ QtObject {
 
     // Colors. Translucent ones work on any cover tint: white glazes in dark
     // mode, black ones in light mode.
-    readonly property color background: isDark ? "#111116" : "#f3f3f7"
+    // Background and accent: the colour theme's (Settings > Appearance)
+    readonly property color background: isDark ? SettingsController.themeBackgroundDark : SettingsController.themeBackgroundLight
     readonly property color surface:    isDark ? "#17171e" : "#ffffff"
     readonly property color surfaceAlt: isDark ? "#1f1f28" : "#e9e9f0"
     readonly property color border:     isDark ? "#22ffffff" : "#1f000000"
     readonly property color hover:      isDark ? "#12ffffff" : "#0f000000"
     readonly property color selection:  isDark ? "#24ffffff" : "#1c000000"
-    readonly property color accent:     isDark ? "#9b8cff" : "#6a55e0"
+    readonly property color accent:     isDark ? SettingsController.themeAccentDark : SettingsController.themeAccentLight
     readonly property color accentSoft: withAlpha(accent, 0.2)
     readonly property color text:       isDark ? "#ececf2" : "#1b1b22"
     // Phones: stronger greys, easier to read over the cover-tinted background

@@ -145,6 +145,8 @@ add_library(backend STATIC
     backend/playlist/playlistlibrary/playlistlibrary.h
     backend/playlist/playliststore/playliststore.cpp
     backend/playlist/playliststore/playliststore.h
+    backend/settings/settings/appearance.cpp
+    backend/settings/settings/appearance.h
     backend/settings/settings/settings.cpp
     backend/settings/settings/settings.h
 )
