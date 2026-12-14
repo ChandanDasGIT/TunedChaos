@@ -383,16 +383,21 @@ qt_add_qml_module(TunedChaos
         frontend/youtube/YouTubePanel.qml
         frontend/youtube/YtArtistView.qml
         frontend/youtube/YtCard.qml
+        frontend/youtube/YtCategoryView.qml
         frontend/youtube/YtCollectionView.qml
         frontend/youtube/YtHomeView.qml
         frontend/youtube/YtLibraryView.qml
+        frontend/youtube/YtMoodTile.qml
+        frontend/youtube/YtMoodsView.qml
         frontend/youtube/YtSavedLinksView.qml
         frontend/youtube/YtSearchView.qml
         frontend/youtube/YtShelf.qml
+        frontend/youtube/YtSongCard.qml
         frontend/youtube/YtSongMenu.qml
         frontend/youtube/YtStatus.qml
         frontend/youtube/YtThumbnail.qml
         frontend/youtube/YtTrackRow.qml
+        frontend/youtube/YtTrendingView.qml
         frontend/playlist/PlaylistHeader.qml
         frontend/playlist/PlaylistPanel.qml
         frontend/playlist/PlaylistRow.qml

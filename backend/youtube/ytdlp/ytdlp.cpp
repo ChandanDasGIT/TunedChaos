@@ -197,6 +197,14 @@ std::optional<std::string> YtDlp::streamUrl(const std::string &videoId, const st
 
 std::optional<std::vector<YtSong>> YtDlp::entries(const std::string &url, const std::string &cookiesBrowser)
 {
+    std::optional<YtLink> link = readLink(url, cookiesBrowser);
+    if (!link)
+        return std::nullopt;
+    return std::move(link->songs);
+}
+
+std::optional<YtLink> YtDlp::readLink(const std::string &url, const std::string &cookiesBrowser)
+{
     std::vector<std::string> args = baseArgs(cookiesBrowser);
     // "--": a pasted "link" like "--exec ..." must never become an option.
     args.insert(args.end(), {"-J", "--flat-playlist", "--", url});
@@ -210,21 +218,26 @@ std::optional<std::vector<YtSong>> YtDlp::entries(const std::string &url, const 
         return std::nullopt;
     }
 
-    std::vector<YtSong> songs;
+    YtLink link;
     if (const auto it = info.find("entries"); it != info.end() && it->is_array()) {
+        link.isPlaylist = true;
+        link.id = str(info, "id");
+        link.title = str(info, "title");
+        if (const auto thumbs = info.find("thumbnails"); thumbs != info.end() && thumbs->is_array() && !thumbs->empty())
+            link.thumbnailUrl = str(thumbs->back(), "url");
         for (const json &entry : *it) {
             if (entry.is_object()) {
                 YtSong song = songFromInfo(entry);
                 if (!song.videoId.empty())
-                    songs.push_back(std::move(song));
+                    link.songs.push_back(std::move(song));
             }
         }
     } else {
         YtSong song = songFromInfo(info);
         if (!song.videoId.empty())
-            songs.push_back(std::move(song));
+            link.songs.push_back(std::move(song));
     }
-    return songs;
+    return link;
 }
 
 std::optional<std::vector<YtSong>> YtDlp::likedSongs(const std::string &cookiesBrowser)

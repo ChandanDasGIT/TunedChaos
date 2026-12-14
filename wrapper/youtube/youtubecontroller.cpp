@@ -12,6 +12,7 @@
 #include "wrapper/youtube/ytdlpmanager.h"
 #include "wrapper/youtube/ytmetadatacontroller.h"
 
+#include <QColor>
 #include <QJSEngine>
 #include <QStandardPaths>
 
@@ -87,6 +88,7 @@ QVariantList toShelves(const std::vector<YtShelf> &shelves)
         list.append(QVariantMap{
             {QStringLiteral("title"), QString::fromStdString(shelf.title)},
             {QStringLiteral("items"), toCards(shelf.items)},
+            {QStringLiteral("songs"), toVariantList(shelf.songs)},
         });
     }
     return list;
@@ -109,9 +111,9 @@ YouTubeController::YouTubeController(PlaylistController *playlist, SettingsContr
     s_instance = this;
     m_pool.setMaxThreadCount(3);
 
-    const QString file = Files::dataDir()
-                         + QStringLiteral("/savedlinks.tsv");
-    m_links = std::make_unique<LinkLibrary>(file.toStdString());
+    const QString dir = Files::dataDir();
+    m_links = std::make_unique<LinkLibrary>((dir + QStringLiteral("/savedlinks.tsv")).toStdString(),
+                                            (dir + QStringLiteral("/savedplaylists.tsv")).toStdString());
     m_links->load();
 
     connect(m_playlist, &PlaylistController::moreWanted, this, &YouTubeController::fetchMore);
@@ -179,6 +181,38 @@ QVariantList YouTubeController::savedSongs() const
     return toVariantList(m_links->songs());
 }
 
+QVariantList YouTubeController::savedPlaylists() const
+{
+    QVariantList list;
+    for (const LinkLibrary::Playlist &p : m_links->playlists()) {
+        list.append(QVariantMap{
+            {QStringLiteral("id"), QString::fromStdString(p.id)},
+            {QStringLiteral("title"), QString::fromStdString(p.title)},
+            {QStringLiteral("count"), int(p.songs.size())},
+            {QStringLiteral("thumbnail"), QString::fromStdString(p.thumbnailUrl)},
+        });
+    }
+    return list;
+}
+
+QString YouTubeController::savedOpenId() const
+{
+    const LinkLibrary::Playlist *p = m_links->findPlaylist(m_savedOpenId.toStdString());
+    return p ? QString::fromStdString(p->id) : QString();
+}
+
+QString YouTubeController::savedOpenTitle() const
+{
+    const LinkLibrary::Playlist *p = m_links->findPlaylist(m_savedOpenId.toStdString());
+    return p ? QString::fromStdString(p->title) : QString();
+}
+
+QVariantList YouTubeController::savedOpenSongs() const
+{
+    const LinkLibrary::Playlist *p = m_links->findPlaylist(m_savedOpenId.toStdString());
+    return p ? toVariantList(p->songs) : QVariantList();
+}
+
 void YouTubeController::search(const QString &query, const QString &kind)
 {
     const QString q = query.trimmed();
@@ -221,19 +255,96 @@ void YouTubeController::search(const QString &query, const QString &kind)
 
 void YouTubeController::loadHome()
 {
-    if (m_homeLoading)
-        return;
+    const int generation = ++m_homeGeneration;
     m_homeLoading = true;
     m_homeError.clear();
     emit homeChanged();
 
     runAsync([] { return YtMusicClient::home(); },
-             [this](const std::optional<std::vector<YtShelf>> &shelves) {
+             [this, generation](const std::optional<std::vector<YtShelf>> &shelves) {
+                 if (generation != m_homeGeneration)
+                     return;
                  m_homeLoading = false;
                  m_homeShelves = shelves ? toShelves(*shelves) : QVariantList();
                  m_homeError = shelves ? QString() : errorText("home");
                  emit homeChanged();
              });
+}
+
+void YouTubeController::loadTrending()
+{
+    const int generation = ++m_trendingGeneration;
+    m_trendingLoading = true;
+    m_trendingError.clear();
+    emit trendingChanged();
+
+    runAsync([] { return YtMusicClient::trending(); },
+             [this, generation](const std::optional<YtTrending> &trending) {
+                 if (generation != m_trendingGeneration)
+                     return;
+                 const YtTrending shown = trending.value_or(YtTrending{});
+                 m_trendingLoading = false;
+                 m_trendingError = trending ? QString() : QString::fromStdString(YtMusicClient::errorMessage("trending"));
+                 m_trendingTitle = QString::fromStdString(shown.title);
+                 m_trendingSongs = toVariantList(shown.songs);
+                 emit trendingChanged();
+             });
+}
+
+void YouTubeController::loadMoods()
+{
+    const int generation = ++m_moodsGeneration;
+    m_moodsLoading = true;
+    m_moodsError.clear();
+    emit moodsChanged();
+
+    runAsync([] { return YtMusicClient::moods(); },
+             [this, generation](const std::optional<std::vector<YtMoodGroup>> &groups) {
+                 if (generation != m_moodsGeneration)
+                     return;
+                 m_moodsLoading = false;
+                 m_moodsError = groups ? QString() : QString::fromStdString(YtMusicClient::errorMessage("moods & genres"));
+                 m_moodGroups.clear();
+                 for (const YtMoodGroup &group : groups.value_or(std::vector<YtMoodGroup>{})) {
+                     QVariantList moods;
+                     for (const YtMood &mood : group.moods)
+                         moods.append(QVariantMap{{QStringLiteral("title"), QString::fromStdString(mood.title)},
+                                                  {QStringLiteral("params"), QString::fromStdString(mood.params)},
+                                                  {QStringLiteral("color"), QColor::fromRgba(mood.color)}});
+                     m_moodGroups.append(QVariantMap{{QStringLiteral("title"), QString::fromStdString(group.title)},
+                                                     {QStringLiteral("moods"), moods}});
+                 }
+                 emit moodsChanged();
+             });
+}
+
+void YouTubeController::openCategory(const QString &params, const QString &title)
+{
+    const int generation = ++m_categoryGeneration;
+    m_categoryOpen = true;
+    m_categoryTitle = title;
+    m_categoryShelves.clear();
+    m_categoryError.clear();
+    m_categoryLoading = true;
+    emit categoryChanged();
+
+    runAsync([params = params.toStdString()] { return YtMusicClient::moodPage(params); },
+             [this, generation](const std::optional<std::vector<YtShelf>> &shelves) {
+                 if (generation != m_categoryGeneration)
+                     return;
+                 m_categoryLoading = false;
+                 m_categoryShelves = toShelves(shelves.value_or(std::vector<YtShelf>{}));
+                 m_categoryError = shelves ? QString() : QString::fromStdString(YtMusicClient::errorMessage("genre"));
+                 emit categoryChanged();
+             });
+}
+
+void YouTubeController::closeCategory()
+{
+    ++m_categoryGeneration;
+    m_categoryOpen = false;
+    m_categoryLoading = false;
+    emit categoryChanged();
 }
 
 void YouTubeController::openCollection(const QString &browseId, const QString &title)
@@ -426,36 +537,19 @@ void YouTubeController::save(const QVariantMap &song)
 
 void YouTubeController::addLink(const QString &url)
 {
-    const QString link = url.trimmed();
-    if (!link.contains(QLatin1String("youtu"))) {
-        emit notice(tr("That doesn't look like a YouTube link."));
-        return;
-    }
     if (m_addingLink)
         return;
     m_addingLink = true;
     emit savedChanged();
 
-    runAsync([link = link.toStdString(), browser = m_settings->ytCookiesBrowser().toStdString()] {
-                 auto songs = YtDlp::entries(link, browser);
-                 return std::make_pair(songs, YtDlp::lastError());
+    runAsync([link = url.trimmed().toStdString(), browser = m_settings->ytCookiesBrowser().toStdString()] {
+                 return LinkLibrary::read(link, browser);
              },
-             [this](const std::pair<std::optional<std::vector<YtSong>>, std::string> &result) {
+             [this](const LinkLibrary::ReadResult &read) {
                  m_addingLink = false;
-                 int added = 0;
-                 if (result.first) {
-                     // Keep the link's order at the top of the list.
-                     for (auto it = result.first->rbegin(); it != result.first->rend(); ++it)
-                         added += m_links->add(*it) ? 1 : 0;
-                     m_links->save();
-                 }
+                 const std::string message = m_links->addRead(read);
                  emit savedChanged();
-                 if (!result.first)
-                     emit notice(tr("Couldn't read that link: %1").arg(QString::fromStdString(result.second)));
-                 else if (added == 0)
-                     emit notice(tr("Already saved"));
-                 else
-                     emit notice(added == 1 ? tr("Saved 1 song") : tr("Saved %1 songs").arg(added));
+                 emit notice(QString::fromStdString(message));
              });
 }
 
@@ -466,4 +560,23 @@ void YouTubeController::removeSaved(int index)
     m_links->remove(size_t(index));
     m_links->save();
     emit savedChanged();
+}
+
+void YouTubeController::openSavedPlaylist(const QString &id)
+{
+    m_savedOpenId = id;
+    emit savedChanged();
+}
+
+void YouTubeController::closeSavedPlaylist()
+{
+    m_savedOpenId.clear();
+    emit savedChanged();
+}
+
+void YouTubeController::removeSavedPlaylist(const QString &id)
+{
+    const std::string message = m_links->removePlaylist(id.toStdString());
+    emit savedChanged();
+    emit notice(QString::fromStdString(message));
 }

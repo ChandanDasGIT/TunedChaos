@@ -6,6 +6,17 @@
 #include <string>
 #include <vector>
 
+// What a link holds: a playlist (its id, title, picture and videos), or a
+// single video (in `songs`; the rest empty).
+struct YtLink
+{
+    bool isPlaylist = false;
+    std::string id;
+    std::string title;
+    std::string thumbnailUrl;
+    std::vector<YtSong> songs;
+};
+
 // Uses the yt-dlp program for what the web API cannot do without an account:
 // direct audio stream addresses, and reading the user's own library with
 // their browser's YouTube session ("--cookies-from-browser"; the app never
@@ -33,6 +44,8 @@ public:
     // The videos behind a link: one for a video link, all of them for a playlist.
     // nullopt = yt-dlp failed (bad link, offline, not signed in, ...).
     static std::optional<std::vector<YtSong>> entries(const std::string &url, const std::string &cookiesBrowser);
+    // The same, with the playlist's own id, title and picture.
+    static std::optional<YtLink> readLink(const std::string &url, const std::string &cookiesBrowser);
 
     // "Liked music" of the signed-in user.
     static std::optional<std::vector<YtSong>> likedSongs(const std::string &cookiesBrowser);

@@ -24,7 +24,19 @@ constexpr const char *ArtistsFilter = "EgWKAQIgAWoMEA4QChADEAQQCRAF";
 // The Android app's client: its lyrics pages include timings, the website's don't.
 constexpr const char *AndroidClientVersion = "7.21.50";
 
-std::optional<json> call(const std::string &endpoint, json body, bool asAndroidApp = false)
+constexpr const char *DefaultRegion = "US";
+// Home, Trending and Moods & genres: YouTube Music's for India.
+constexpr const char *BrowseRegion = "IN";
+// Home: the first page and at most this many more.
+constexpr int MaxHomeContinuations = 4;
+// Shelves left off Home (the user doesn't want them).
+const std::vector<std::string> HiddenHomeShelves = {"Song mixes"};
+
+// `region`: the "gl" YouTube answers for. `continuation`: the next page of an
+// earlier answer, which must carry that answer's `visitorData`.
+std::optional<json> call(const std::string &endpoint, json body, bool asAndroidApp = false,
+                         const std::string &region = DefaultRegion, const std::string &continuation = {},
+                         const std::string &visitorData = {})
 {
     std::vector<std::string> headers = {"Content-Type: application/json"};
     if (asAndroidApp) {
@@ -36,8 +48,12 @@ std::optional<json> call(const std::string &endpoint, json body, bool asAndroidA
                           + " (Linux; U; Android 14) gzip");
     } else {
         body["context"] = {
-            {"client", {{"clientName", "WEB_REMIX"}, {"clientVersion", ClientVersion}, {"hl", "en"}, {"gl", "US"}}},
+            {"client", {{"clientName", "WEB_REMIX"}, {"clientVersion", ClientVersion}, {"hl", "en"}, {"gl", region}}},
         };
+        if (!visitorData.empty()) {
+            body["context"]["client"]["visitorData"] = visitorData;
+            headers.push_back("X-Goog-Visitor-Id: " + visitorData);
+        }
         headers.insert(headers.end(), {
             "Origin: https://music.youtube.com",
             "Referer: https://music.youtube.com/",
@@ -45,7 +61,10 @@ std::optional<json> call(const std::string &endpoint, json body, bool asAndroidA
         });
     }
     const HttpResponse response =
-        HttpClient::post(std::string(ApiBase) + endpoint + "?prettyPrint=false", body.dump(), headers, 15000);
+        HttpClient::post(std::string(ApiBase) + endpoint + "?prettyPrint=false"
+                             + (continuation.empty() ? std::string()
+                                                     : "&ctoken=" + continuation + "&continuation=" + continuation + "&type=next"),
+                         body.dump(), headers, 15000);
     if (!response.ok())
         return std::nullopt;
     json parsed = json::parse(response.body, nullptr, false);
@@ -227,8 +246,34 @@ std::string runsText(const json *runs)
     return out;
 }
 
-// Carousels of cards (home page, artist pages): playlists, albums, artists.
-std::vector<YtShelf> parseShelves(const json &response)
+// A card that plays a single song or video (no browse id): title, "Artist • 2.1M views".
+std::optional<YtSong> parseCardSong(const json &card)
+{
+    YtSong song;
+    song.videoId = text(at(card, {"navigationEndpoint", "watchEndpoint", "videoId"}));
+    song.title = runsText(at(card, {"title", "runs"}));
+    if (song.videoId.empty() || song.title.empty())
+        return std::nullopt;
+    if (const json *runs = at(card, {"subtitle", "runs"}); runs && runs->is_array()) {
+        for (const json &run : *runs)
+            if (pageType(run) == "MUSIC_PAGE_TYPE_ARTIST")
+                song.artists.push_back(text(at(run, {"text"})));
+        if (song.artists.empty() && !runs->empty()) {
+            const std::string first = text(at(runs->front(), {"text"}));
+            // "Song • Artist": the kind comes first
+            if ((first == "Song" || first == "Video") && runs->size() > 2)
+                song.artists.push_back(text(at((*runs)[2], {"text"})));
+            else
+                song.artists.push_back(first);
+        }
+    }
+    song.thumbnailUrl = largestThumbnail(at(card, {"thumbnailRenderer", "musicThumbnailRenderer", "thumbnail", "thumbnails"}));
+    return song;
+}
+
+// Carousels of cards (home page, artist pages): playlists, albums, artists;
+// with `withSongs`, single songs too.
+std::vector<YtShelf> parseShelves(const json &response, bool withSongs = false)
 {
     std::vector<const json *> shelves;
     collect(response, "musicCarouselShelfRenderer", shelves);
@@ -240,23 +285,40 @@ std::vector<YtShelf> parseShelves(const json &response)
         if (!contents || !contents->is_array())
             continue;
         for (const json &entry : *contents) {
+            if (const json *row = at(entry, {"musicResponsiveListItemRenderer"})) {
+                if (withSongs)
+                    if (auto song = parseSong(*row))
+                        shelf.songs.push_back(std::move(*song));
+                continue;
+            }
             const json *card = at(entry, {"musicTwoRowItemRenderer"});
             if (!card)
                 continue;
             YtCollection item;
             item.browseId = text(at(*card, {"navigationEndpoint", "browseEndpoint", "browseId"}));
-            if (item.browseId.empty())
-                continue; // single songs / videos: not a collection
+            if (item.browseId.empty()) { // a single song / video: not a collection
+                if (withSongs)
+                    if (auto song = parseCardSong(*card))
+                        shelf.songs.push_back(std::move(*song));
+                continue;
+            }
             item.title = runsText(at(*card, {"title", "runs"}));
             item.subtitle = runsText(at(*card, {"subtitle", "runs"}));
             item.thumbnailUrl = largestThumbnail(at(*card, {"thumbnailRenderer", "musicThumbnailRenderer",
                                                             "thumbnail", "thumbnails"}));
             shelf.items.push_back(std::move(item));
         }
-        if (!shelf.items.empty())
+        if (!shelf.items.empty() || !shelf.songs.empty())
             result.push_back(std::move(shelf));
     }
     return result;
+}
+
+std::string continuationOf(const json &response)
+{
+    std::vector<const json *> found;
+    collect(response, "nextContinuationData", found);
+    return found.empty() ? std::string() : text(at(*found.front(), {"continuation"}));
 }
 
 } // namespace
@@ -372,10 +434,103 @@ std::string YtMusicClient::watchUrl(const std::string &videoId)
 
 std::optional<std::vector<YtShelf>> YtMusicClient::home()
 {
-    const auto response = call("browse", {{"browseId", "FEmusic_home"}});
+    const std::string region = BrowseRegion;
+    const auto response = call("browse", {{"browseId", "FEmusic_home"}}, false, region);
     if (!response)
         return std::nullopt;
-    return parseShelves(*response);
+    std::vector<YtShelf> shelves = parseShelves(*response, true);
+
+    // Later pages: a page that fails just ends the list.
+    const std::string visitorData = text(at(*response, {"responseContext", "visitorData"}));
+    std::string next = continuationOf(*response);
+    for (int page = 0; page < MaxHomeContinuations && !next.empty() && !visitorData.empty(); ++page) {
+        const auto more = call("browse", json::object(), false, region, next, visitorData);
+        if (!more)
+            break;
+        for (YtShelf &shelf : parseShelves(*more, true))
+            shelves.push_back(std::move(shelf));
+        next = continuationOf(*more);
+    }
+
+    std::vector<YtShelf> kept;
+    for (YtShelf &shelf : shelves) {
+        const bool hidden = std::find(HiddenHomeShelves.begin(), HiddenHomeShelves.end(), shelf.title)
+                            != HiddenHomeShelves.end();
+        const bool repeated = std::any_of(kept.begin(), kept.end(), [&](const YtShelf &k) { return k.title == shelf.title; });
+        if (!hidden && !repeated)
+            kept.push_back(std::move(shelf));
+    }
+    return kept;
+}
+
+std::optional<YtTrending> YtMusicClient::trending()
+{
+    const json body = {{"browseId", "FEmusic_charts"}, {"formData", {{"selectedValues", {BrowseRegion}}}}};
+    const auto response = call("browse", body, false, BrowseRegion);
+    if (!response)
+        return std::nullopt;
+
+    // "Trending 20 India": a playlist card among the video charts.
+    YtTrending result;
+    std::string trendingId;
+    for (const YtShelf &shelf : parseShelves(*response))
+        for (const YtCollection &item : shelf.items)
+            if (trendingId.empty() && item.title.rfind("Trending", 0) == 0) {
+                trendingId = item.browseId;
+                result.title = item.title;
+            }
+    if (!trendingId.empty()) {
+        const auto songs = collection(trendingId);
+        if (!songs)
+            return std::nullopt;
+        result.songs = *songs;
+    }
+    return result;
+}
+
+std::optional<std::vector<YtMoodGroup>> YtMusicClient::moods()
+{
+    const auto response = call("browse", {{"browseId", "FEmusic_moods_and_genres"}}, false, BrowseRegion);
+    if (!response)
+        return std::nullopt;
+    std::vector<const json *> grids;
+    collect(*response, "gridRenderer", grids);
+    std::vector<YtMoodGroup> groups;
+    for (const json *grid : grids) {
+        YtMoodGroup group;
+        group.title = runsText(at(*grid, {"header", "gridHeaderRenderer", "title", "runs"}));
+        const json *items = at(*grid, {"items"});
+        if (!items || !items->is_array())
+            continue;
+        for (const json &item : *items) {
+            const json *button = at(item, {"musicNavigationButtonRenderer"});
+            if (!button)
+                continue;
+            YtMood mood{runsText(at(*button, {"buttonText", "runs"})),
+                        text(at(*button, {"clickCommand", "browseEndpoint", "params"}))};
+            if (const json *color = at(*button, {"solid", "leftStripeColor"}); color && color->is_number_unsigned())
+                mood.color = color->get<uint32_t>();
+            if (!mood.title.empty() && !mood.params.empty())
+                group.moods.push_back(std::move(mood));
+        }
+        if (!group.moods.empty())
+            groups.push_back(std::move(group));
+    }
+    return groups;
+}
+
+std::optional<std::vector<YtShelf>> YtMusicClient::moodPage(const std::string &params)
+{
+    const auto response = call("browse", {{"browseId", "FEmusic_moods_and_genres_category"}, {"params", params}}, false,
+                               BrowseRegion);
+    if (!response)
+        return std::nullopt;
+    return parseShelves(*response, true);
+}
+
+std::string YtMusicClient::errorMessage(const std::string &what)
+{
+    return "Couldn't reach YouTube Music (" + what + "). Check your connection.";
 }
 
 std::optional<std::vector<YtCollection>> YtMusicClient::searchCollections(const std::string &query, bool artists)

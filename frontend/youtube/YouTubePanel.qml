@@ -14,23 +14,28 @@ Rectangle {
     property bool showCloseButton: false
     property int tab: 0
     // A drag inside must not close the drawer holding this panel (see YtHomeView).
-    readonly property bool swipeBlocked: homeView.swipeBlocked || artistView.swipeBlocked || tabRow.busy
-    // An artist's page or an album / playlist is open over the tabs.
+    readonly property bool swipeBlocked: homeView.swipeBlocked || artistView.swipeBlocked || categoryView.swipeBlocked
+                                         || tabRow.busy
+    // An artist's page, a mood / genre or an album / playlist is open over the tabs.
     readonly property bool overlayOpen: YouTubeController.artistOpen || YouTubeController.collectionOpen
+                                        || YouTubeController.categoryOpen
 
-    // A tab picked (or Ctrl+F): back from any open artist / album first.
+    // A tab picked (or Ctrl+F): back from any open artist / genre / album first.
     function showTab(index) {
         YouTubeController.closeCollection()
         YouTubeController.closeArtist()
+        YouTubeController.closeCategory()
         tab = index
     }
-    // Back / Esc: out of the album, then the artist (false: nothing open).
+    // Back / Esc: out of the album, then the artist, then the genre (false: nothing open).
     readonly property bool canGoBack: overlayOpen
     function back() {
         if (YouTubeController.collectionOpen)
             YouTubeController.closeCollection()
         else if (YouTubeController.artistOpen)
             YouTubeController.closeArtist()
+        else if (YouTubeController.categoryOpen)
+            YouTubeController.closeCategory()
         else
             return false
         return true
@@ -197,6 +202,14 @@ Rectangle {
                     visible: opacity > 0
                     transform: PageShift { page: 3 }
                     Behavior on opacity { NumberAnimation { duration: Theme.anim } }
+                }
+            }
+
+            YtOverlay {
+                shown: YouTubeController.categoryOpen && !YouTubeController.artistOpen && !YouTubeController.collectionOpen
+                YtCategoryView {
+                    id: categoryView
+                    anchors.fill: parent
                 }
             }
 

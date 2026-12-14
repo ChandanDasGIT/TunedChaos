@@ -30,6 +30,28 @@ struct YtShelf
 {
     std::string title;
     std::vector<YtCollection> items;
+    std::vector<YtSong> songs; // a shelf of single songs (Home, mood / genre pages)
+};
+
+// India's trending songs.
+struct YtTrending
+{
+    std::string title; // "Trending 20 India"
+    std::vector<YtSong> songs;
+};
+
+// Moods & genres: buttons in groups ("Moods & moments", "Genres").
+struct YtMood
+{
+    std::string title;
+    std::string params;  // opens its page (moodPage)
+    uint32_t color = 0;  // YouTube's colour for it (0xAARRGGBB), 0 if none
+};
+
+struct YtMoodGroup
+{
+    std::string title;
+    std::vector<YtMood> moods;
 };
 
 // An artist's page: top songs, and shelves of albums, singles, similar artists...
@@ -68,8 +90,17 @@ public:
     static std::optional<std::string> albumYear(const std::string &albumId); // "" if unknown
     static std::optional<YtLyrics> lyrics(const std::string &videoId);
 
-    // Home page shelves (without an account: trending / genre playlists).
+    // Home, Trending and Moods & genres are India's.
+
+    // Home page shelves, its later pages included (without an account:
+    // playlists, albums and songs picked for the region).
     static std::optional<std::vector<YtShelf>> home();
+    static std::optional<YtTrending> trending();
+    static std::optional<std::vector<YtMoodGroup>> moods();
+    // A mood / genre's page: its songs, playlists and albums.
+    static std::optional<std::vector<YtShelf>> moodPage(const std::string &params);
+    // What to tell the user when `what` ("home", "trending"...) couldn't be loaded.
+    static std::string errorMessage(const std::string &what);
     // Songs of a playlist or album (first page, up to ~100).
     static std::optional<std::vector<YtSong>> collection(const std::string &browseId);
     // What YouTube Music plays after this song (its radio / "up next" list,
