@@ -10,6 +10,8 @@ ColumnLayout {
     id: root
 
     readonly property bool swipeBlocked: shelvesBusy > 0
+    // The page is scrolling, or scrolled away from its top (see PullToClose)
+    readonly property bool pageBusy: page.dragging || page.moving || !page.atYBeginning
     property int shelvesBusy: 0
 
     spacing: Theme.spacing
@@ -45,6 +47,7 @@ ColumnLayout {
         Layout.fillHeight: true
 
         Flickable {
+            id: page
             anchors.fill: parent
             contentHeight: shelves.implicitHeight + Theme.padding
             clip: true

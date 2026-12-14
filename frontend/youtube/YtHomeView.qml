@@ -15,6 +15,8 @@ Item {
     readonly property bool swipeBlocked: shelvesBusy > 0
     property int shelvesBusy: 0 // shelves hovered or moving
     property int section: 1 // 0 Trending, 1 For you, 2 Moods & genres
+    // For you is scrolling, or scrolled away from its top (see PullToClose)
+    readonly property bool pageBusy: section === 1 && (forYou.dragging || forYou.moving || !forYou.atYBeginning)
 
     Component.onCompleted: {
         if (YouTubeController.homeShelves.length === 0)
@@ -65,6 +67,7 @@ Item {
         visible: root.section === 1
 
         Flickable {
+            id: forYou
             anchors.fill: parent
             contentHeight: shelvesColumn.implicitHeight + Theme.padding
             clip: true

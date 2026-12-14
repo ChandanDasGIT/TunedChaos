@@ -11,6 +11,8 @@ Item {
     id: root
 
     readonly property bool swipeBlocked: shelvesBusy > 0
+    // The page is scrolling, or scrolled away from its top (see PullToClose)
+    readonly property bool pageBusy: page.dragging || page.moving || !page.atYBeginning
     property int shelvesBusy: 0
     // Top songs shown before "Show all"
     property bool allSongs: false

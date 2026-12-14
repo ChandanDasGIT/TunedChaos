@@ -1092,6 +1092,7 @@ ApplicationWindow {
 
             PullToClose {
                 id: youtubePull
+                pageBusy: drawerYoutube.pageBusy
                 onPulledDown: youtubeDrawer.close()
 
                 YouTubePanel {
@@ -1323,10 +1324,14 @@ ApplicationWindow {
             closingPull = -1
         }
 
+        // The page inside is scrolling or scrolled away from its top: the swipe is
+        // the page's, never a pull.
+        property bool pageBusy: false
+
         anchors.fill: parent
         contentWidth: width
         contentHeight: height
-        interactive: window.compact && !SongDrag.active
+        interactive: window.compact && !SongDrag.active && !pageBusy
         flickableDirection: Flickable.VerticalFlick
         boundsBehavior: Flickable.DragOverBounds
         boundsMovement: Flickable.StopAtBounds

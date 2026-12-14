@@ -16,6 +16,12 @@ Rectangle {
     // A drag inside must not close the drawer holding this panel (see YtHomeView).
     readonly property bool swipeBlocked: homeView.swipeBlocked || artistView.swipeBlocked || categoryView.swipeBlocked
                                          || tabRow.busy
+    // The shelf page in front is scrolling, or scrolled away from its top: a drawer
+    // holding this panel must leave the swipe to it (see PullToClose).
+    readonly property bool pageBusy: YouTubeController.collectionOpen ? false
+                                     : YouTubeController.artistOpen ? artistView.pageBusy
+                                     : YouTubeController.categoryOpen ? categoryView.pageBusy
+                                     : tab === 0 && homeView.pageBusy
     // An artist's page, a mood / genre or an album / playlist is open over the tabs.
     readonly property bool overlayOpen: YouTubeController.artistOpen || YouTubeController.collectionOpen
                                         || YouTubeController.categoryOpen
