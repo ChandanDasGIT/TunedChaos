@@ -176,12 +176,14 @@ std::optional<std::string> YtDlp::streamUrl(const std::string &videoId, const st
                                          AudioQuality quality)
 {
     std::vector<std::string> args = baseArgs(cookiesBrowser);
-    // Audio only, the stream with the highest (or lowest) bitrate.
+    // Audio only: the stream with the highest bitrate, the one closest to 96 kbps
+    // (YouTube offers about 50, 56, 74, 130 and 144 kbps), or the lowest.
     // Not from YouTube's TV clients: a yt-dlp that can solve YouTube's JavaScript
     // challenges (e.g. the standalone build, with Deno installed) prefers their
     // streams, but those only play inside yt-dlp's own download, not in our player.
     // "--": what follows is always a link, never an option (links can come from the user).
-    args.insert(args.end(), {"-f", "bestaudio", "-S", quality == AudioQuality::Lowest ? "+abr" : "abr",
+    const char *sort = quality == AudioQuality::Lowest ? "+abr" : quality == AudioQuality::Medium ? "abr~96" : "abr";
+    args.insert(args.end(), {"-f", "bestaudio", "-S", sort,
                              "--extractor-args", "youtube:player_client=default,-tv,-tv_simply,-tv_samsung",
                              "--get-url", "--no-playlist", "--", YtMusicClient::watchUrl(videoId)});
     ProcessResult result = run(args, 30000);

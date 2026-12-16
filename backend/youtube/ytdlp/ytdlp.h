@@ -35,7 +35,8 @@ public:
     // Versions are dates, sometimes with a fourth part: "2025.10.22.1".
     static bool olderThan(const std::string &a, const std::string &b);
 
-    enum class AudioQuality { Best, Lowest }; // highest / lowest bitrate stream
+    // The highest bitrate stream, the one closest to 96 kbps, the lowest
+    enum class AudioQuality { Best, Medium, Lowest };
 
     // Direct audio stream address for a video (expires after a few hours).
     static std::optional<std::string> streamUrl(const std::string &videoId, const std::string &cookiesBrowser,

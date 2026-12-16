@@ -246,8 +246,7 @@ int main(int argc, char *argv[])
     const auto applyYtQuality = [&] {
         const QNetworkInformation *network = QNetworkInformation::instance();
         const bool metered = network && network->isMetered();
-        player.setYtLowestQuality(settings.ytQuality() == SettingsController::YtLowest
-                                  || (settings.ytQuality() == SettingsController::YtAuto && metered));
+        player.setYtQuality(settings.ytQuality(), metered);
     };
     applyYtQuality();
     QObject::connect(&settings, &SettingsController::ytQualityChanged, &player, applyYtQuality);

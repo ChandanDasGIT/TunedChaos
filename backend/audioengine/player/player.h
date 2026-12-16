@@ -6,6 +6,7 @@
 #include "backend/audioengine/ringbuffer/ringbuffer.h"
 #include "backend/audioengine/spectrum/spectrum.h"
 #include "backend/library/metadata/metadata.h"
+#include "backend/youtube/ytdlp/ytdlp.h"
 
 class LoudnessStore;
 class StreamResolver;
@@ -59,6 +60,8 @@ public:
         std::function<void(const std::string &)> error;
         // A song that was to play couldn't open: go on with the next one (`message` says so).
         std::function<void(const std::string &message)> skipped;
+        // The song playing was opened again in another quality (same place)
+        std::function<void()> reloaded;
     };
 
     Player(std::string appName, Callbacks callbacks, StreamResolver *resolver = nullptr);
@@ -91,12 +94,15 @@ public:
     // its gain is looked up again and eased in (about a second).
     void refreshReplayGain(const std::string &path);
     void setEqualizer(const Equalizer::Gains &gainsDb, bool enabled); // takes effect at once
+    // YouTube streams from now on in this quality; a YouTube song playing or
+    // paused is opened again in it, where it was.
+    void setYtQuality(YtDlp::AudioQuality quality);
 
     // What is being played, for the visualizer (before volume is applied).
     SpectrumAnalyzer &spectrum() { return m_spectrum; }
 
 private:
-    enum class CommandType { Load, SetNext, Unload, SetDevice, Play, Pause, Stop, Seek, RefreshGain, Quit };
+    enum class CommandType { Load, SetNext, Unload, SetDevice, Play, Pause, Stop, Seek, RefreshGain, YtQuality, Quit };
 
     struct Command
     {

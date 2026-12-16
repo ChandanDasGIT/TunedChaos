@@ -62,6 +62,7 @@ int64_t Player::bufferMs()
 
 void Player::seek(int64_t positionMs) { post({CommandType::Seek, {}, positionMs}); }
 void Player::refreshReplayGain(const std::string &path) { post({CommandType::RefreshGain, path, 0}); }
+void Player::setYtQuality(YtDlp::AudioQuality quality) { post({CommandType::YtQuality, {}, int64_t(quality)}); }
 
 void Player::setEqualizer(const Equalizer::Gains &gainsDb, bool enabled)
 {
@@ -175,6 +176,25 @@ void Player::handle(const Command &command)
             setState(State::Playing);
         }
         reportPosition(true);
+        break;
+    }
+
+    case CommandType::YtQuality: {
+        if (!m_resolver || !m_resolver->setQuality(YtDlp::AudioQuality(command.ms)))
+            break;
+        if (m_state == State::Stopped || !StreamResolver::isYouTube(m_currentPath))
+            break; // the next songs come in the new quality
+        // Opened again where it is, playing or paused; the song after it stays queued.
+        const std::string next = !m_transitions.empty() ? m_transitions.front().path : m_nextPath;
+        const int nextFadeMs = m_nextFadeMs;
+        handle({CommandType::Load, m_currentPath, currentPositionMs(), m_state != State::Playing});
+        if (m_nextPath.empty() && !next.empty()) {
+            m_nextPath = next;
+            m_nextFadeMs = nextFadeMs;
+            m_resolver->prefetch(next);
+        }
+        if (m_callbacks.reloaded)
+            m_callbacks.reloaded();
         break;
     }
 

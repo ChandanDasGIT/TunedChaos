@@ -177,9 +177,17 @@ Item {
         height: Math.max(elapsedLabel.implicitHeight, 20)
 
         QualityChip {
+            id: qualityChip
             anchors.centerIn: parent
             covered: root.covered
             onClicked: root.detailsRequested()
+        }
+
+        YtQualityButton {
+            anchors.left: qualityChip.right
+            anchors.leftMargin: 4
+            anchors.verticalCenter: qualityChip.verticalCenter
+            covered: root.covered
         }
 
         Label {

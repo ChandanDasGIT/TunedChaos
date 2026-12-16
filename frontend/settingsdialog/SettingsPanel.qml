@@ -1477,11 +1477,7 @@ Rectangle {
                             SettingsRow {
                                 Layout.fillWidth: true
                                 title: qsTr("Audio quality")
-                                description: SettingsController.ytQuality === SettingsController.YtAuto
-                                             ? qsTr("The best sound, but the smallest streams on a metered connection (e.g. a phone hotspot).")
-                                             : SettingsController.ytQuality === SettingsController.YtBest
-                                               ? qsTr("Always the best sound YouTube Music has (up to 256 kbps with Premium).")
-                                               : qsTr("Always the smallest streams, to save data.")
+                                description: SettingsController.ytQualityDescription
                             }
 
                             Flow {
@@ -1489,19 +1485,15 @@ Rectangle {
                                 spacing: 6
 
                                 Repeater {
-                                    model: [
-                                        { value: SettingsController.YtAuto, name: qsTr("Auto") },
-                                        { value: SettingsController.YtBest, name: qsTr("Best") },
-                                        { value: SettingsController.YtLowest, name: qsTr("Lowest") }
-                                    ]
+                                    model: SettingsController.ytQualities
 
                                     delegate: PillButton {
                                         required property var modelData
 
                                         text: modelData.name
                                         implicitHeight: 32
-                                        active: SettingsController.ytQuality === modelData.value
-                                        onClicked: SettingsController.ytQuality = modelData.value
+                                        active: SettingsController.ytQuality === modelData.id
+                                        onClicked: SettingsController.ytQuality = modelData.id
                                     }
                                 }
                             }

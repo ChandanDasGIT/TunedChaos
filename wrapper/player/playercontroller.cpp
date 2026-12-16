@@ -69,6 +69,9 @@ PlayerController::PlayerController(QObject *parent)
     callbacks.skipped = [this, queued](const std::string &message) {
         queued([this, text = QString::fromStdString(message)] { emit trackSkipped(text); });
     };
+    callbacks.reloaded = [this, queued] {
+        queued([this] { updateQuality(); }); // the chip: the new stream's format
+    };
     callbacks.error = [this, queued](const std::string &message) {
         queued([this, error = QString::fromStdString(message)] { setErrorString(error); });
     };
@@ -229,9 +232,14 @@ void PlayerController::setEqualizer(const QList<qreal> &gainsDb, bool enabled)
     m_player->setEqualizer(gains, enabled);
 }
 
-void PlayerController::setYtLowestQuality(bool lowest)
+void PlayerController::setYtQuality(int choice, bool metered)
 {
-    m_resolver->setQuality(lowest ? YtDlp::AudioQuality::Lowest : YtDlp::AudioQuality::Best);
+    m_player->setYtQuality(StreamResolver::qualityFor(choice, metered));
+}
+
+bool PlayerController::youtube() const
+{
+    return StreamResolver::isYouTube(m_source.toStdString());
 }
 
 void PlayerController::refreshOutputDevices()

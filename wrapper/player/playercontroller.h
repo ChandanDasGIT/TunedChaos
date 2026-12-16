@@ -34,6 +34,7 @@ class PlayerController : public QObject
     Q_PROPERTY(bool muted READ muted WRITE setMuted NOTIFY mutedChanged)
     Q_PROPERTY(bool hasTrack READ hasTrack NOTIFY sourceChanged)
     Q_PROPERTY(QString source READ source NOTIFY sourceChanged)
+    Q_PROPERTY(bool youtube READ youtube NOTIFY sourceChanged) // the song loaded is from YouTube
     Q_PROPERTY(QString title READ title NOTIFY sourceChanged)
     Q_PROPERTY(QString errorString READ errorString NOTIFY errorStringChanged)
     // e.g. "44.1 kHz · 941 kbps · FLAC"; empty until known
@@ -79,6 +80,7 @@ public:
     QString source() const { return m_source; }
     QString title() const;
     QString errorString() const { return m_errorString; }
+    bool youtube() const;
     QString qualityText() const { return m_qualityText; }
     QVariantList outputDevices() const { return m_outputDevices; }
     QString outputDevice() const { return m_outputDevice; }
@@ -106,7 +108,9 @@ public:
 
     // Browser whose YouTube session yt-dlp may use ("" = none).
     void setYtCookiesBrowser(const QString &browser);
-    void setYtLowestQuality(bool lowest); // smallest YouTube streams (else the best ones)
+    // The YouTube quality picked (an id of StreamResolver::qualityChoices()); a
+    // YouTube song playing switches to it at once.
+    void setYtQuality(int choice, bool metered);
     void setEqualizer(const QList<qreal> &gainsDb, bool enabled); // 10 bands, 31 Hz first
     void setFadeLevel(qreal level); // 0..1 on top of the volume (not saved, not shown)
     void setReplayGainMode(int mode); // 0 off, 1 track, 2 album

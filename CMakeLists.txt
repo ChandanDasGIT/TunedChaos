@@ -379,6 +379,7 @@ qt_add_qml_module(TunedChaos
         frontend/nowplaying/MiniPlayer.qml
         frontend/nowplaying/NowPlayingPanel.qml
         frontend/nowplaying/QualityChip.qml
+        frontend/nowplaying/YtQualityButton.qml
         frontend/nowplaying/Visualizer.qml
         frontend/playlist/PlaylistContextMenu.qml
         frontend/settingsdialog/ReorderList.qml

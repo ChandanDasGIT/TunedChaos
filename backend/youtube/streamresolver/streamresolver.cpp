@@ -5,6 +5,7 @@
 
 #include "backend/youtube/ytdlp/ytdlp.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 
@@ -165,12 +166,48 @@ void StreamResolver::setCookiesBrowser(const std::string &browser)
     }
 }
 
-void StreamResolver::setQuality(YtDlp::AudioQuality quality)
+bool StreamResolver::setQuality(YtDlp::AudioQuality quality)
 {
     std::lock_guard lock(m_mutex);
-    if (quality != m_quality) {
-        m_quality = quality;
-        m_cache.clear(); // the next songs come in the new quality
+    if (quality == m_quality)
+        return false;
+    m_quality = quality;
+    m_cache.clear(); // the next songs come in the new quality
+    return true;
+}
+
+const std::vector<YtQualityChoice> &StreamResolver::qualityChoices()
+{
+    static const std::vector<YtQualityChoice> choices = {
+        {QualityAuto, "Auto", "The best sound, but the smallest streams on a metered connection (e.g. a phone hotspot)."},
+        {QualityBest, "Best", "Always the best sound YouTube Music has (up to 256 kbps with Premium)."},
+        {QualityMedium, "Medium", "Good sound in about half the data (around 70 to 100 kbps)."},
+        {QualityLowest, "Lowest", "Always the smallest streams, to save data."},
+    };
+    return choices;
+}
+
+int StreamResolver::validQualityChoice(int choice)
+{
+    const auto &choices = qualityChoices();
+    const bool known = std::any_of(choices.begin(), choices.end(), [&](const YtQualityChoice &c) { return c.id == choice; });
+    return known ? choice : QualityAuto;
+}
+
+const YtQualityChoice &StreamResolver::qualityChoice(int choice)
+{
+    const int id = validQualityChoice(choice);
+    const auto &choices = qualityChoices();
+    return *std::find_if(choices.begin(), choices.end(), [&](const YtQualityChoice &c) { return c.id == id; });
+}
+
+YtDlp::AudioQuality StreamResolver::qualityFor(int choice, bool metered)
+{
+    switch (validQualityChoice(choice)) {
+    case QualityBest: return YtDlp::AudioQuality::Best;
+    case QualityMedium: return YtDlp::AudioQuality::Medium;
+    case QualityLowest: return YtDlp::AudioQuality::Lowest;
+    default: return metered ? YtDlp::AudioQuality::Lowest : YtDlp::AudioQuality::Best;
     }
 }
 

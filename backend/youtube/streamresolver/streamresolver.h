@@ -13,8 +13,18 @@
 #include <string>
 #include <thread>
 #include <unordered_map>
+#include <vector>
 
 class HostedStore;
+
+// A YouTube audio quality the listener can pick (Settings, the player's
+// quality button). The ids are what the settings file keeps.
+struct YtQualityChoice
+{
+    int id;
+    std::string name;
+    std::string description;
+};
 
 // Turns playlist paths of YouTube tracks ("ytmusic:<videoId>") into direct
 // audio stream addresses (via yt-dlp). Addresses are cached until shortly
@@ -46,7 +56,17 @@ public:
     void forget(const std::string &path);
 
     void setCookiesBrowser(const std::string &browser);
-    void setQuality(YtDlp::AudioQuality quality); // for the songs resolved from now on
+    // For the songs resolved from now on; false if it was that already.
+    bool setQuality(YtDlp::AudioQuality quality);
+
+    enum QualityChoiceId { QualityAuto = 0, QualityBest = 1, QualityLowest = 2, QualityMedium = 3 };
+    // In the order they are offered
+    static const std::vector<YtQualityChoice> &qualityChoices();
+    // A known choice id (anything else is Auto)
+    static int validQualityChoice(int choice);
+    static const YtQualityChoice &qualityChoice(int choice);
+    // The streams a choice means now: Auto is Lowest on a metered connection, else Best.
+    static YtDlp::AudioQuality qualityFor(int choice, bool metered);
 
     // Why the last resolve failed, in plain words ("" = no failure yet).
     std::string lastError() const;

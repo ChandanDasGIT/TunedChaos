@@ -8,6 +8,7 @@
 
 #include "backend/settings/settings/appearance.h"
 #include "backend/settings/settings/settings.h"
+#include "backend/youtube/streamresolver/streamresolver.h"
 
 #include <QJSEngine>
 
@@ -1175,18 +1176,34 @@ void SettingsController::setEqPreset(const QString &preset, const QList<qreal> &
     emit eqChanged();
 }
 
-SettingsController::YtQuality SettingsController::ytQuality() const
+int SettingsController::ytQuality() const
 {
-    return YtQuality(qBound(int(YtAuto), m_settings->intValue(YtQualityKey, YtAuto), int(YtLowest)));
+    return StreamResolver::validQualityChoice(m_settings->intValue(YtQualityKey, StreamResolver::QualityAuto));
 }
 
-void SettingsController::setYtQuality(YtQuality quality)
+void SettingsController::setYtQuality(int quality)
 {
+    quality = StreamResolver::validQualityChoice(quality);
     if (quality == ytQuality())
         return;
-    m_settings->setInt(YtQualityKey, int(quality));
+    m_settings->setInt(YtQualityKey, quality);
     scheduleSave();
     emit ytQualityChanged();
+}
+
+QString SettingsController::ytQualityDescription() const
+{
+    return QString::fromStdString(StreamResolver::qualityChoice(ytQuality()).description);
+}
+
+QVariantList SettingsController::ytQualities() const
+{
+    QVariantList list;
+    for (const YtQualityChoice &c : StreamResolver::qualityChoices())
+        list.append(QVariantMap{{QStringLiteral("id"), c.id},
+                                {QStringLiteral("name"), QString::fromStdString(c.name)},
+                                {QStringLiteral("description"), QString::fromStdString(c.description)}});
+    return list;
 }
 
 QStringList SettingsController::ytSearchHistory() const

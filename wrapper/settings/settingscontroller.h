@@ -83,7 +83,10 @@ class SettingsController : public QObject
     Q_PROPERTY(bool listsToQueue READ listsToQueue WRITE setListsToQueue NOTIFY listsToQueueChanged)
     // YouTube Music searches you used, newest first (kept on this computer only).
     Q_PROPERTY(QStringList ytSearchHistory READ ytSearchHistory NOTIFY ytSearchHistoryChanged)
-    Q_PROPERTY(YtQuality ytQuality READ ytQuality WRITE setYtQuality NOTIFY ytQualityChanged)
+    // YouTube audio quality: an id of ytQualities ([{ id, name, description }], in their order)
+    Q_PROPERTY(int ytQuality READ ytQuality WRITE setYtQuality NOTIFY ytQualityChanged)
+    Q_PROPERTY(QVariantList ytQualities READ ytQualities CONSTANT)
+    Q_PROPERTY(QString ytQualityDescription READ ytQualityDescription NOTIFY ytQualityChanged)
     // 10-band equalizer: on / off, dB per band (31 Hz ... 16 kHz), and the preset
     // they came from ("custom" once a slider is moved).
     Q_PROPERTY(bool eqEnabled READ eqEnabled WRITE setEqEnabled NOTIFY eqChanged)
@@ -163,8 +166,6 @@ class SettingsController : public QObject
 
 public:
     // YouTube audio quality. Auto: Best, but Lowest on a metered connection.
-    enum YtQuality { YtAuto, YtBest, YtLowest };
-    Q_ENUM(YtQuality)
 
     // No default argument: QML must use create(), not construct its own instance.
     explicit SettingsController(QObject *parent);
@@ -270,8 +271,10 @@ public:
     QString eqPreset() const;
     Q_INVOKABLE void setEqGain(int band, qreal db);                          // the preset becomes "custom"
     Q_INVOKABLE void setEqPreset(const QString &preset, const QList<qreal> &gains);
-    YtQuality ytQuality() const;
-    void setYtQuality(YtQuality quality);
+    int ytQuality() const;
+    void setYtQuality(int quality);
+    QVariantList ytQualities() const;
+    QString ytQualityDescription() const;
     QStringList ytSearchHistory() const;
     Q_INVOKABLE void rememberYtSearch(const QString &query); // to the top (once)
     Q_INVOKABLE void forgetYtSearch(const QString &query);
