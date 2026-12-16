@@ -149,6 +149,8 @@ add_library(backend STATIC
     backend/settings/settings/appearance.h
     backend/settings/settings/settings.cpp
     backend/settings/settings/settings.h
+    backend/systemmedia/taskbarbuttons.cpp
+    backend/systemmedia/taskbarbuttons.h
 )
 
 # The platform's parts (see CMP_PLATFORM above)
