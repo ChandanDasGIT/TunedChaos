@@ -1,6 +1,7 @@
 #include "wrapper/locallibrary/librarysongsmodel.h"
 
 #include "backend/library/letterindex/letterindex.h"
+#include "backend/library/musiclibrary/musiclibrary.h"
 
 int LibrarySongsModel::rowCount(const QModelIndex &parent) const
 {
@@ -45,12 +46,43 @@ QHash<int, QByteArray> LibrarySongsModel::roleNames() const
     };
 }
 
-void LibrarySongsModel::setTracks(std::vector<Track> tracks)
+void LibrarySongsModel::setTracks(std::vector<Track> tracks, bool keepPlace)
 {
-    const bool countChanges = tracks.size() != m_tracks.size();
-    beginResetModel();
+    const size_t countBefore = m_tracks.size();
+    std::vector<std::string> before, after;
+    before.reserve(m_tracks.size());
+    after.reserve(tracks.size());
+    for (const Track &t : m_tracks)
+        before.push_back(t.path);
+    for (const Track &t : tracks)
+        after.push_back(t.path);
+
+    for (const MusicLibrary::ListEdit &edit : MusicLibrary::listEdits(before, after, keepPlace)) {
+        const int first = int(edit.first);
+        const int last = int(edit.first + edit.count) - 1;
+        const auto at = m_tracks.begin() + qsizetype(edit.first);
+        switch (edit.kind) {
+        case MusicLibrary::ListEdit::Reset:
+            beginResetModel();
+            m_tracks = tracks;
+            endResetModel();
+            break;
+        case MusicLibrary::ListEdit::Remove:
+            beginRemoveRows({}, first, last);
+            m_tracks.erase(at, at + qsizetype(edit.count));
+            endRemoveRows();
+            break;
+        case MusicLibrary::ListEdit::Insert:
+            beginInsertRows({}, first, last);
+            m_tracks.insert(at, tracks.begin() + qsizetype(edit.first), tracks.begin() + qsizetype(edit.first + edit.count));
+            endInsertRows();
+            break;
+        }
+    }
+    // The rows that stayed may have new tags
     m_tracks = std::move(tracks);
-    endResetModel();
-    if (countChanges)
+    if (!m_tracks.empty())
+        emit dataChanged(index(0), index(int(m_tracks.size()) - 1));
+    if (m_tracks.size() != countBefore)
         emit countChanged();
 }

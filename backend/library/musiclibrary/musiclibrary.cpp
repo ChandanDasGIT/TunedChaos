@@ -6,8 +6,10 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <fstream>
 #include <system_error>
+#include <unordered_map>
 
 namespace fs = std::filesystem;
 
@@ -86,7 +88,11 @@ std::vector<fs::path> collect(const std::vector<std::string> &folders, const std
                 files.push_back(path);
         }
     }
-    std::sort(files.begin(), files.end());
+    // By the path's text, as the index is: refresh() walks both side by side.
+    // (Paths compare folder by folder, so "Album (Live)/x" and "Album/x" would
+    // come in the other order, and those songs looked new on every refresh.)
+    std::sort(files.begin(), files.end(),
+              [](const fs::path &a, const fs::path &b) { return a.generic_string() < b.generic_string(); });
     files.erase(std::unique(files.begin(), files.end()), files.end()); // overlapping folders
     // A file directly inside an excluded folder given as a library folder itself
     files.erase(std::remove_if(files.begin(), files.end(),
@@ -197,44 +203,136 @@ MusicLibrary::RefreshResult MusicLibrary::refresh(const std::vector<std::string>
         return result;
     }
 
-    std::vector<Entry> fresh;
-    fresh.reserve(files.size());
-    size_t done = 0;
-    auto old = m_entries.begin();
+    // First what each file is: unchanged (kept as it was) or to be read.
+    struct Found
+    {
+        const fs::path *file;
+        std::string path;
+        Stamp stamp;
+        const Entry *old; // known before (nullptr: new)
+        bool read;        // new or changed: its tags are read
+    };
+    std::vector<Found> found;
+    found.reserve(files.size());
+    size_t toRead = 0;
+    auto old = m_entries.cbegin();
     for (const fs::path &file : files) {
         if (cancel.load(std::memory_order_relaxed)) {
             result.cancelled = true;
             return result; // keep the previous library as it was
         }
-        const std::string path = file.generic_string(); // "/" on every platform
+        Found f{&file, file.generic_string(), {}, nullptr, false}; // "/" on every platform
         // Both lists are sorted by path: walk them together.
-        while (old != m_entries.end() && old->track.path < path)
+        while (old != m_entries.cend() && old->track.path < f.path)
             ++old;
-        const bool known = old != m_entries.end() && old->track.path == path;
-
-        Stamp stamp;
-        if (!stampOf(file, stamp))
+        if (old != m_entries.cend() && old->track.path == f.path)
+            f.old = &*old;
+        if (!stampOf(file, f.stamp))
             continue;
-        if (known && old->size == stamp.size && old->modified == stamp.modified) {
-            fresh.push_back(*old); // unchanged: no need to read the tags again
-        } else {
-            Entry e;
-            e.track = Metadata::read(file);
-            e.track.path = path;
-            e.size = stamp.size;
-            e.modified = stamp.modified;
-            e.track.addedAt = known ? old->track.addedAt : nowSeconds(); // a changed file keeps its date
-            fresh.push_back(std::move(e));
-            ++(known ? result.updated : result.added);
+        f.read = !f.old || f.old->size != f.stamp.size || f.old->modified != f.stamp.modified;
+        toRead += f.read ? 1 : 0;
+        found.push_back(std::move(f));
+    }
+
+    std::vector<Entry> fresh;
+    fresh.reserve(found.size());
+    size_t done = 0;
+    for (const Found &f : found) {
+        if (cancel.load(std::memory_order_relaxed)) {
+            result.cancelled = true;
+            return result;
         }
-        if (progress && (++done % 25 == 0 || done == files.size()))
-            progress(done, files.size());
+        if (!f.read) {
+            fresh.push_back(*f.old); // unchanged: no need to read the tags again
+            continue;
+        }
+        Entry e;
+        e.track = Metadata::read(*f.file);
+        e.track.path = f.path;
+        e.size = f.stamp.size;
+        e.modified = f.stamp.modified;
+        e.track.addedAt = f.old ? f.old->track.addedAt : nowSeconds(); // a changed file keeps its date
+        fresh.push_back(std::move(e));
+        ++(f.old ? result.updated : result.added);
+        if (progress && (++done % 25 == 0 || done == toRead))
+            progress(done, toRead);
     }
     result.removed = m_entries.size() + result.added - fresh.size();
+    result.changed = result.added > 0 || result.updated > 0 || result.removed > 0;
 
     m_entries = std::move(fresh);
     rebuildTracks();
     return result;
+}
+
+std::vector<MusicLibrary::ListEdit> MusicLibrary::listEdits(const std::vector<std::string> &before,
+                                                            const std::vector<std::string> &after, bool keepPlace)
+{
+    const std::vector<ListEdit> reset = {ListEdit{ListEdit::Reset, 0, after.size()}};
+    if (!keepPlace)
+        return reset;
+    std::unordered_map<std::string, size_t> oldRow;
+    oldRow.reserve(before.size());
+    for (size_t i = 0; i < before.size(); ++i)
+        if (!oldRow.emplace(before[i], i).second)
+            return reset;
+
+    // The songs in both lists, in the new order, by their old row
+    std::vector<size_t> newOf, oldOf; // for each such song: its new row, its old row
+    std::unordered_map<std::string, bool> seen;
+    seen.reserve(after.size());
+    for (size_t j = 0; j < after.size(); ++j) {
+        if (!seen.emplace(after[j], true).second)
+            return reset;
+        const auto it = oldRow.find(after[j]);
+        if (it != oldRow.end()) {
+            newOf.push_back(j);
+            oldOf.push_back(it->second);
+        }
+    }
+    // The longest run of them still in their old order stays; the rest are
+    // removed and inserted again.
+    std::vector<size_t> tails, tailAt, from(oldOf.size(), SIZE_MAX);
+    for (size_t k = 0; k < oldOf.size(); ++k) {
+        const size_t pos = size_t(std::lower_bound(tails.begin(), tails.end(), oldOf[k]) - tails.begin());
+        if (pos > 0)
+            from[k] = tailAt[pos - 1];
+        if (pos == tails.size()) {
+            tails.push_back(oldOf[k]);
+            tailAt.push_back(k);
+        } else {
+            tails[pos] = oldOf[k];
+            tailAt[pos] = k;
+        }
+    }
+    std::vector<bool> keepOld(before.size(), false), keepNew(after.size(), false);
+    for (size_t k = tailAt.empty() ? SIZE_MAX : tailAt.back(); k != SIZE_MAX; k = from[k]) {
+        keepOld[oldOf[k]] = true;
+        keepNew[newOf[k]] = true;
+    }
+
+    std::vector<ListEdit> edits;
+    for (size_t i = before.size(); i > 0;) { // from the bottom, so the rows above stay put
+        if (keepOld[--i])
+            continue;
+        size_t first = i;
+        while (first > 0 && !keepOld[first - 1])
+            --first;
+        edits.push_back({ListEdit::Remove, first, i - first + 1});
+        i = first;
+    }
+    for (size_t j = 0; j < after.size();) {
+        if (keepNew[j]) {
+            ++j;
+            continue;
+        }
+        size_t end = j;
+        while (end < after.size() && !keepNew[end])
+            ++end;
+        edits.push_back({ListEdit::Insert, j, end - j});
+        j = end;
+    }
+    return edits;
 }
 
 void MusicLibrary::rebuildTracks()

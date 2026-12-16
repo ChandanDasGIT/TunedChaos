@@ -24,6 +24,17 @@ public:
         size_t updated = 0;
         size_t removed = 0;
         bool cancelled = false;
+        bool changed = false; // a song came, went or was read again
+    };
+
+    // One step turning a shown list into another: rows removed or inserted
+    // (applied in order), or the whole list replaced.
+    struct ListEdit
+    {
+        enum Kind { Reset, Remove, Insert };
+        Kind kind = Reset;
+        size_t first = 0; // Remove: the row now; Insert: the row in the new list (its songs too)
+        size_t count = 0;
     };
 
     explicit MusicLibrary(std::filesystem::path indexFile);
@@ -33,10 +44,17 @@ public:
 
     const std::vector<Track> &tracks() const { return m_tracks; }
 
-    // Blocking. progress(done, total) is called while tags are read.
+    // Blocking. progress(done, total) is called while tags are read; it counts
+    // only the new and changed files (the others are not read again).
     RefreshResult refresh(const std::vector<std::string> &folders, const std::vector<std::string> &excluded,
                           const std::function<void(size_t done, size_t total)> &progress,
                           const std::atomic<bool> &cancel);
+
+    // From the songs shown (`before`) to `after`, by path. keepPlace: only the
+    // rows that came or went change (the songs both have keep their order), so
+    // a list stays where it was scrolled; else, or with a path twice, one Reset.
+    static std::vector<ListEdit> listEdits(const std::vector<std::string> &before, const std::vector<std::string> &after,
+                                           bool keepPlace);
 
     // `path` is `folder` or inside it (whole path components: /music is not inside /mus).
     static bool isInside(const std::filesystem::path &path, const std::filesystem::path &folder);

@@ -329,9 +329,11 @@ void LocalLibraryController::startRefresh(bool loadIndexFirst)
             library->save();
 
         QMetaObject::invokeMethod(this, [this, result, tracks = library->tracks()]() mutable {
-            if (!result.cancelled) {
+            if (result.changed) { // (unchanged: the lists stay as they are)
                 m_loaded = true;
+                m_keepPlace = true;
                 setTracks(std::move(tracks));
+                m_keepPlace = false;
             }
             m_scanning = false;
             emit scanChanged();
@@ -460,7 +462,7 @@ void LocalLibraryController::applySearch()
             found.push_back(t);
     }
     sortSongs(found, m_settings->librarySort());
-    m_songs->setTracks(std::move(found));
+    m_songs->setTracks(std::move(found), m_keepPlace);
 
     m_shownAlbums.clear();
     for (const QVariant &entry : m_albums) {
@@ -570,7 +572,7 @@ void LocalLibraryController::rebuildDetail()
         m_detailKind = 0; // the album / artist is gone (folder removed)
         m_detailKey.clear();
     }
-    m_detail->setTracks(std::move(tracks));
+    m_detail->setTracks(std::move(tracks), m_keepPlace);
     emit detailChanged();
 }
 
@@ -750,7 +752,7 @@ void LocalLibraryController::rebuildFolder()
                                             {QStringLiteral("location"), QFileInfo(clean).path()}});
         }
         arrangeFolders();
-        m_folderSongs->setTracks({});
+        m_folderSongs->setTracks({}, m_keepPlace);
         emit folderChanged();
         return;
     }
@@ -794,7 +796,7 @@ void LocalLibraryController::rebuildFolder()
             return newest ? a.modifiedAt > b.modifiedAt : a.modifiedAt < b.modifiedAt;
         });
     }
-    m_folderSongs->setTracks(std::move(songs));
+    m_folderSongs->setTracks(std::move(songs), m_keepPlace);
     emit folderChanged();
 }
 

@@ -198,6 +198,7 @@ private:
     QVariantList m_shownGenres;
     QVariantList m_recentlyAdded;
     bool m_loaded = false;
+    bool m_keepPlace = false; // the song lists change in place (a refresh), not from the top
     bool m_scanning = false;
     int m_scanDone = 0;
     int m_scanTotal = 0;
