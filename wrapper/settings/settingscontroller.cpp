@@ -38,6 +38,8 @@ constexpr const char *NotificationsKey = "general.notifications";
 constexpr const char *HistoryYouTubeKey = "history.youtube";
 constexpr const char *ThemeModeKey = "appearance.theme";
 constexpr const char *ColorThemeKey = "appearance.colorTheme";
+constexpr const char *GlassModeKey = "appearance.glass";
+constexpr const char *LiquidAmountKey = "appearance.liquidAmount";
 constexpr const char *CoverSizeKey = "appearance.coverSize";
 constexpr const char *SeekbarStyleKey = "appearance.seekbar";
 constexpr const char *SeekbarThumbKey = "appearance.seekbarThumb";
@@ -1303,6 +1305,60 @@ qreal SettingsController::coverTint() const
 {
     return Appearance::coverTint(colorTheme().toStdString(), coverTintStrength());
 }
+
+QString SettingsController::glassMode() const
+{
+    return QString::fromStdString(
+        Appearance::glassMode(m_settings->value(GlassModeKey, Appearance::DefaultGlassMode)).id);
+}
+
+void SettingsController::setGlassMode(const QString &id)
+{
+    const std::string chosen = Appearance::glassMode(id.toStdString()).id;
+    if (chosen == glassMode().toStdString())
+        return;
+    m_settings->setValue(GlassModeKey, chosen);
+    scheduleSave();
+    emit glassChanged();
+}
+
+QVariantList SettingsController::glassModes() const
+{
+    QVariantList list;
+    for (const GlassMode &m : Appearance::glassModes())
+        list.append(QVariantMap{{QStringLiteral("id"), QString::fromStdString(m.id)},
+                                {QStringLiteral("name"), QString::fromStdString(m.name)}});
+    return list;
+}
+
+qreal SettingsController::liquidAmount() const
+{
+    return Appearance::glassAmount(m_settings->doubleValue(LiquidAmountKey, Appearance::DefaultGlassAmount));
+}
+
+void SettingsController::setLiquidAmount(qreal amount)
+{
+    amount = Appearance::glassAmount(amount);
+    if (qFuzzyCompare(amount + 1, liquidAmount() + 1))
+        return;
+    m_settings->setDouble(LiquidAmountKey, amount);
+    scheduleSave();
+    emit glassChanged();
+}
+
+namespace {
+GlassLook look(const SettingsController &s)
+{
+    return Appearance::glassLook(s.glassMode().toStdString(), s.liquidAmount());
+}
+} // namespace
+
+bool SettingsController::glassBackdrop() const { return look(*this).backdrop; }
+qreal SettingsController::glassBlur() const { return look(*this).blur; }
+qreal SettingsController::glassRefraction() const { return look(*this).refraction; }
+qreal SettingsController::glassRim() const { return look(*this).rim; }
+qreal SettingsController::glassTint() const { return look(*this).tint; }
+bool SettingsController::liquidSlider() const { return look(*this).liquidSlider; }
 
 qreal SettingsController::interfaceScale() const
 {

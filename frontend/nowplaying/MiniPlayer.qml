@@ -20,6 +20,10 @@ Rectangle {
     radius: Theme.radiusLarge
     color: Theme.miniPlayer
     border.color: Theme.border
+
+    GlassBackdrop {
+        radius: root.radius
+    }
     clip: true
     opacity: shown ? 1 : 0
     visible: implicitHeight > 0.5

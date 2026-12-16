@@ -158,6 +158,10 @@ Rectangle {
     radius: Theme.radiusCard
     border.color: Theme.border
 
+    GlassBackdrop {
+        radius: root.radius
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 1 // inside the border
@@ -912,6 +916,63 @@ Rectangle {
                                     text: qsTr("Restart now")
                                     implicitHeight: 32
                                     onClicked: SettingsController.restartApp()
+                                }
+                            }
+                        }
+
+                        SettingsCard {
+                            title: qsTr("Glass")
+
+                            SettingsRow {
+                                Layout.fillWidth: true
+                                title: qsTr("Glass panels")
+                                description: qsTr("The panels show the playing song's cover through them.")
+                            }
+
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: 6
+
+                                Repeater {
+                                    model: SettingsController.glassModes
+
+                                    delegate: PillButton {
+                                        required property var modelData
+
+                                        text: modelData.name
+                                        implicitHeight: 32
+                                        active: SettingsController.glassMode === modelData.id
+                                        onClicked: SettingsController.glassMode = modelData.id
+                                    }
+                                }
+                            }
+
+                            SettingsRow {
+                                Layout.fillWidth: true
+                                title: qsTr("Liquid glass strength")
+                                description: qsTr("How strongly the edges of the panels bend and catch the light.")
+                                enabled: SettingsController.liquidSlider
+
+                                RowLayout {
+                                    spacing: Theme.spacing
+
+                                    ThemedSlider {
+                                        implicitWidth: 140
+                                        from: 0
+                                        to: 1
+                                        value: SettingsController.liquidAmount
+                                        onMoved: SettingsController.liquidAmount = value
+                                    }
+
+                                    Label {
+                                        textFormat: Text.PlainText
+                                        Layout.preferredWidth: 38
+                                        horizontalAlignment: Text.AlignRight
+                                        text: Math.round(SettingsController.liquidAmount * 100) + "%"
+                                        color: Theme.text
+                                        font.pixelSize: Theme.fontSize
+                                        font.features: { "tnum": 1 }
+                                    }
                                 }
                             }
                         }

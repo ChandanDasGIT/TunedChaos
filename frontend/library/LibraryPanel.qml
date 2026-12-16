@@ -163,6 +163,10 @@ Rectangle {
     radius: Theme.radiusCard
     border.color: Theme.border
 
+    GlassBackdrop {
+        radius: root.radius
+    }
+
 
     ColumnLayout {
         anchors.fill: parent

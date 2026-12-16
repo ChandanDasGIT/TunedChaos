@@ -30,4 +30,35 @@ double coverTint(const std::string &themeId, double strength)
     return colorTheme(themeId).followsCover ? std::clamp(strength, 0.0, 1.0) : 0.0;
 }
 
+const std::vector<GlassMode> &glassModes()
+{
+    static const std::vector<GlassMode> modes = {
+        {"off", "Off"},
+        {"liquid", "Liquid glass"},
+    };
+    return modes;
+}
+
+const GlassMode &glassMode(const std::string &id)
+{
+    const auto &modes = glassModes();
+    const auto found = std::find_if(modes.begin(), modes.end(), [&](const GlassMode &m) { return m.id == id; });
+    return found != modes.end() ? *found : modes.front();
+}
+
+double glassAmount(double amount)
+{
+    return std::clamp(amount, 0.0, 1.0);
+}
+
+GlassLook glassLook(const std::string &modeId, double liquidAmount)
+{
+    if (glassMode(modeId).id == "liquid") {
+        // Clear glass: a light frost, the edges bend the picture, a bright rim.
+        const double amount = glassAmount(liquidAmount);
+        return {true, 0.1 + 0.2 * amount, amount, 0.3 + 0.5 * amount, 0.55, true};
+    }
+    return {};
+}
+
 } // namespace Appearance

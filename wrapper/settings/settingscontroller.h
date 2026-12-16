@@ -143,6 +143,17 @@ class SettingsController : public QObject
     Q_PROPERTY(QColor themeAccentLight READ themeAccentLight NOTIFY colorThemeChanged)
     // How strongly the background takes the cover's colour (0 under a fixed theme)
     Q_PROPERTY(qreal coverTint READ coverTint NOTIFY coverTintChanged)
+    // Glass panels: the mode ("off" / "liquid"), the modes there are
+    // ([{ id, name }]), the strength slider (0..1), and what the panels draw
+    Q_PROPERTY(QString glassMode READ glassMode WRITE setGlassMode NOTIFY glassChanged)
+    Q_PROPERTY(QVariantList glassModes READ glassModes CONSTANT)
+    Q_PROPERTY(qreal liquidAmount READ liquidAmount WRITE setLiquidAmount NOTIFY glassChanged)
+    Q_PROPERTY(bool glassBackdrop READ glassBackdrop NOTIFY glassChanged)
+    Q_PROPERTY(qreal glassBlur READ glassBlur NOTIFY glassChanged)
+    Q_PROPERTY(qreal glassRefraction READ glassRefraction NOTIFY glassChanged)
+    Q_PROPERTY(qreal glassRim READ glassRim NOTIFY glassChanged)
+    Q_PROPERTY(qreal glassTint READ glassTint NOTIFY glassChanged)
+    Q_PROPERTY(bool liquidSlider READ liquidSlider NOTIFY glassChanged)
     // Interface size (1 = 100%), applied at the next start; activeInterfaceScale: this run's
     Q_PROPERTY(qreal interfaceScale READ interfaceScale WRITE setInterfaceScale NOTIFY interfaceScaleChanged)
     Q_PROPERTY(qreal activeInterfaceScale READ activeInterfaceScale CONSTANT)
@@ -321,6 +332,17 @@ public:
     QColor themeAccentDark() const;
     QColor themeAccentLight() const;
     qreal coverTint() const;
+    QString glassMode() const;
+    void setGlassMode(const QString &id);
+    QVariantList glassModes() const;
+    qreal liquidAmount() const;
+    void setLiquidAmount(qreal amount);
+    bool glassBackdrop() const;
+    qreal glassBlur() const;
+    qreal glassRefraction() const;
+    qreal glassRim() const;
+    qreal glassTint() const;
+    bool liquidSlider() const;
     void setCoverTintStrength(qreal strength);
     qreal interfaceScale() const;
     void setInterfaceScale(qreal scale);
@@ -383,6 +405,7 @@ signals:
     void coverTintStrengthChanged();
     void colorThemeChanged();
     void coverTintChanged();
+    void glassChanged();
     void interfaceScaleChanged();
     void restartRequested();
     void coversOnlineChanged();

@@ -38,6 +38,10 @@ Rectangle {
     color: Theme.miniPlayer
     border.color: Theme.border
 
+    GlassBackdrop {
+        radius: root.radius
+    }
+
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: Theme.spacing

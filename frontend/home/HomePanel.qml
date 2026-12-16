@@ -75,6 +75,10 @@ Rectangle {
     radius: Theme.radiusCard
     border.color: Theme.border
 
+    GlassBackdrop {
+        radius: root.radius
+    }
+
     // Pin / close, top right
     Row {
         z: 3

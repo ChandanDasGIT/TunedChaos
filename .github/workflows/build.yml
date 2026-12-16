@@ -55,6 +55,7 @@ jobs:
         with:
           version: '6.10.3'
           arch: win64_msvc2022_64
+          modules: 'qtshadertools' # builds the glass shader
           cache: true
       - name: vcpkg (at the baseline in release/vcpkg.json)
         shell: bash
@@ -197,7 +198,9 @@ jobs:
       - name: Qt for Android
         run: |
           pip install -q aqtinstall
-          aqt install-qt linux android 6.10.3 android_arm64_v8a --autodesktop -O "$RUNNER_TEMP/Qt"
+          aqt install-qt linux android 6.10.3 android_arm64_v8a --autodesktop -m qtshadertools -O "$RUNNER_TEMP/Qt"
+          # the shader tool runs from the desktop Qt, so it needs the module too
+          aqt install-qt linux desktop 6.10.3 linux_gcc_64 -m qtshadertools -O "$RUNNER_TEMP/Qt"
           echo "QT_HOST_PATH=$RUNNER_TEMP/Qt/6.10.3/gcc_64" >> "$GITHUB_ENV"
           echo "QT_ANDROID_ARM64=$RUNNER_TEMP/Qt/6.10.3/android_arm64_v8a" >> "$GITHUB_ENV"
       - name: vcpkg (at the baseline in release/vcpkg.json)
@@ -281,6 +284,7 @@ jobs:
         uses: jurplel/install-qt-action@v4
         with:
           version: '6.10.3'
+          modules: 'qtshadertools' # builds the glass shader
           cache: true
       - name: Configure
         run: cmake --preset linux-release -DCMAKE_PREFIX_PATH="${{ env.QT_ROOT_DIR }}"

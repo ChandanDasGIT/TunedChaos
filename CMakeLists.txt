@@ -33,7 +33,7 @@ if(WIN32)
     add_compile_definitions(NOMINMAX)
 endif()
 
-set(CMP_QT_COMPONENTS Quick QuickControls2 Network)
+set(CMP_QT_COMPONENTS Quick QuickControls2 Network ShaderTools) # ShaderTools: builds the glass shader
 if(CMP_PLATFORM STREQUAL "linux")
     list(APPEND CMP_QT_COMPONENTS DBus) # media controls (MPRIS), notifications
 endif()
@@ -329,6 +329,7 @@ qt_add_qml_module(TunedChaos
         frontend/splash/Splash.qml
         frontend/Theme.qml
         frontend/Util.qml
+        frontend/common/GlassBackdrop.qml
         frontend/Icon.qml
         frontend/controls/ControlButton.qml
         frontend/controls/FadeLabel.qml
@@ -407,6 +408,12 @@ qt_add_qml_module(TunedChaos
     RESOURCES
         frontend/fonts/fa-solid-900.ttf
         resources/icons/tunedchaos.svg
+)
+
+# The glass panels' shader (frontend/common/GlassBackdrop.qml)
+qt_add_shaders(TunedChaos "glass_shaders"
+    PREFIX "/qt/qml/TunedChaos"
+    FILES frontend/common/glass.frag
 )
 
 # Wrapper folders are include paths so the generated QML type registration

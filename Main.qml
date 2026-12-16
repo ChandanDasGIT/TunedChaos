@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Controls
 
 ApplicationWindow {
@@ -638,13 +639,53 @@ ApplicationWindow {
     onLibraryDockedChanged: if (libraryDocked) libraryDrawer.close()
     onHomeDockedChanged: if (homeDocked) homeSheet.shown = false
 
-    Rectangle {
+    // The background. With glass panels on, the playing song's cover lies under
+    // the tint, and the panels show it blurred (common/GlassBackdrop.qml).
+    Item {
+        id: backdrop
         anchors.fill: parent
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: window.tint }
-            // Dark mode: deepens to near black; light mode: only a slight shade.
-            GradientStop { position: 1.0; color: Qt.darker(window.tint, Theme.isDark ? 2.2 : 1.12) }
+
+        Image {
+            anchors.fill: parent
+            visible: SettingsController.glassBackdrop
+            source: visible ? Util.coverSource(PlayerController.source, PlaylistController.currentThumbnail) : ""
+            sourceSize: Qt.size(512, 512)
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            cache: false
         }
+
+        Rectangle {
+            anchors.fill: parent
+            opacity: SettingsController.glassTint
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: window.tint }
+                // Dark mode: deepens to near black; light mode: only a slight shade.
+                GradientStop { position: 1.0; color: Qt.darker(window.tint, Theme.isDark ? 2.2 : 1.12) }
+            }
+        }
+    }
+
+    MultiEffect {
+        id: blurredBackdrop
+        anchors.fill: backdrop
+        visible: SettingsController.glassBackdrop
+        source: backdrop
+        blurEnabled: true
+        blur: SettingsController.glassBlur
+        blurMax: 64
+        autoPaddingEnabled: false
+    }
+
+    // What the glass panels read; it doesn't draw itself.
+    ShaderEffectSource {
+        id: glassSource
+        anchors.fill: backdrop
+        visible: false
+        sourceItem: SettingsController.glassBackdrop ? blurredBackdrop : null
+        hideSource: true
+        live: true
+        Component.onCompleted: Util.glassBackdrop = glassSource
     }
 
     // Panels float as rounded cards over the tinted background.
