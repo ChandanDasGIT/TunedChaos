@@ -534,21 +534,21 @@ ApplicationWindow {
     property bool searchOnOpen: false
     function focusSearch() {
         if (libraryDocked) {
-            dockedLibrary.focusSearch()
+            libraryPanel.focusSearch()
         } else if (libraryDrawer.visible) {
-            drawerLibrary.focusSearch()
+            libraryPanel.focusSearch()
             searchOnOpen = !libraryDrawer.opened
         } else if (panelHidden("youtube")) {
             return
         } else if (youtubeDocked) {
-            dockedYoutube.focusSearch()
+            youtubePanel.focusSearch()
         } else if (!compact) {
             openPanel("youtube")
-            dockedYoutube.focusSearch()
+            youtubePanel.focusSearch()
         } else {
             if (!youtubeDrawer.visible)
                 toggleYoutube()
-            drawerYoutube.focusSearch()
+            youtubePanel.focusSearch()
             searchOnOpen = !youtubeDrawer.opened
         }
     }
@@ -562,8 +562,8 @@ ApplicationWindow {
             // Phones: after a page inside, back to the screen you came from.
             const previous = previousScreen() !== "" ? () => goToPrevious() : null
             // The default panel (phones) is the bottom: Back only goes back inside it.
-            const drawers = [[playlistDrawer, drawerPlaylist, "queue"], [youtubeDrawer, drawerYoutube, "youtube"],
-                             [libraryDrawer, drawerLibrary, "library"]]
+            const drawers = [[playlistDrawer, playlistPanel, "queue"], [youtubeDrawer, youtubePanel, "youtube"],
+                             [libraryDrawer, libraryPanel, "library"]]
             for (const [drawer, panel, name] of drawers) {
                 if (!drawer.opened)
                     continue
@@ -576,13 +576,13 @@ ApplicationWindow {
                 return null
             }
             if (homeSheet.shown && previous)
-                return { panel: sheetHome, close: previous }
+                return { panel: homePanel, close: previous }
             if (settingsSheet.shown && previous)
                 return { panel: settingsPanel, close: previous }
             if (homeSheet.shown && basePanel === "home") // the bottom, as above
-                return sheetHome.canGoBack ? { panel: sheetHome, close: null } : null
+                return homePanel.canGoBack ? { panel: homePanel, close: null } : null
             if (homeSheet.shown)
-                return { panel: sheetHome, close: () => homeSheet.shown = false }
+                return { panel: homePanel, close: () => homeSheet.shown = false }
         }
         if (settingsShown)
             return { panel: settingsPanel, close: () => closeSettings() }
@@ -593,7 +593,7 @@ ApplicationWindow {
         if (compact && basePanel !== "player" && playerUp)
             return { panel: null, close: () => showBase() }
         if (!compact) {
-            const docked = { queue: dockedPlaylist, home: dockedHome, youtube: dockedYoutube, library: dockedLibrary }
+            const docked = { queue: playlistPanel, home: homePanel, youtube: youtubePanel, library: libraryPanel }
             for (const name of [rightShown, leftShown]) {
                 const panel = docked[name]
                 if (panel && panel.canGoBack)
@@ -854,8 +854,8 @@ ApplicationWindow {
         targetHeight: split.targetHeight
         leftSide: leftColumn
         // (Song rows keep their own swipe, delete: there only the header and empty space swipe)
-        swipeEnabled: window.layout === "half" && !(face === "youtube" && shown === "youtube" && dockedYoutube.swipeBlocked)
-                      && !(face === "library" && shown === "library" && dockedLibrary.swipeBlocked)
+        swipeEnabled: window.layout === "half" && !(face === "youtube" && shown === "youtube" && youtubePanel.swipeBlocked)
+                      && !(face === "library" && shown === "library" && libraryPanel.swipeBlocked)
         swipeAnywhere: shown !== "queue" && shown !== "home"
         onSwipedAway: window.closePanel(shown !== "" ? shown : lastPanel)
 
@@ -911,91 +911,103 @@ ApplicationWindow {
         return isLeft(name) ? playlistSlot : rightSlot
     }
 
-    // The column panels (each in its column's place, see SideSlot)
+    // One panel each, like Settings: in its column's place (see SideSlot), or
+    // in its drawer / sheet at phone size. Moving keeps what it shows (tab,
+    // page, scroll position).
     PlaylistPanel {
-        id: dockedPlaylist
+        id: playlistPanel
+        objectName: "playlistPanel"
         readonly property var slot: window.slotFor("queue")
         readonly property bool current: slot.face === "queue"
-        parent: slot.faces
+        readonly property bool showing: window.compact || current
+        parent: window.compact ? playlistPull.contentItem : slot.faces
         anchors.fill: parent
-        acceptsDrops: true
-        showPinButton: true
+        acceptsDrops: !window.compact
+        showPinButton: !window.compact
         pinned: window.leftPinned === "queue" || window.rightPinned === "queue"
-        showCloseButton: !pinned
-        enabled: slot.faceEnabled
+        showCloseButton: window.compact || !pinned
+        enabled: window.compact || slot.faceEnabled
         onPinToggled: window.togglePin("queue")
-        onCloseRequested: window.closePanel("queue")
+        onCloseRequested: window.compact ? playlistDrawer.close() : window.closePanel("queue")
         onDetailsRequested: (path) => detailsDialog.show(path)
         onImportM3uRequested: window.importM3u()
         onExportM3uRequested: (id, name) => window.exportM3u(id, name)
-        // Swapping: the outgoing panel fades out while this one fades and slides in.
-        opacity: current ? 1 : 0
-        visible: current || opacity > 0
-        z: current ? 1 : 0
-        transform: Translate { x: (1 - dockedPlaylist.opacity) * 24 * (dockedPlaylist.slot.leftColumn ? -1 : 1) }
+        // Swapping in a column: the outgoing panel fades out while this one fades and slides in.
+        opacity: showing ? 1 : 0
+        visible: showing || opacity > 0
+        z: showing ? 1 : 0
+        transform: Translate { x: (1 - playlistPanel.opacity) * 24 * (playlistPanel.slot.leftColumn ? -1 : 1) }
         // (Not while the column itself opens or closes: it fades and slides already)
         Behavior on opacity {
-            enabled: dockedPlaylist.slot.openness === 1
+            enabled: !window.compact && playlistPanel.slot.openness === 1
             NumberAnimation { duration: Theme.animPanel; easing.type: Theme.easingPanel }
         }
     }
     YouTubePanel {
-        id: dockedYoutube
+        id: youtubePanel
+        objectName: "youtubePanel"
         readonly property var slot: window.slotFor("youtube")
         readonly property bool current: slot.face === "youtube"
-        parent: slot.faces
+        readonly property bool showing: window.compact || current
+        parent: window.compact ? youtubePull.contentItem : slot.faces
         anchors.fill: parent
-        enabled: slot.faceEnabled
+        enabled: window.compact || slot.faceEnabled
+        showPinButton: !window.compact
         pinned: window.leftPinned === "youtube" || window.rightPinned === "youtube"
-        showCloseButton: !pinned
+        showCloseButton: window.compact || !pinned
         onPinToggled: window.togglePin("youtube")
-        onCloseRequested: window.closePanel("youtube")
+        onCloseRequested: window.compact ? youtubeDrawer.close() : window.closePanel("youtube")
         onSettingsRequested: window.openSettings()
-        opacity: current ? 1 : 0
-        visible: current || opacity > 0
-        z: current ? 1 : 0
-        transform: Translate { x: (1 - dockedYoutube.opacity) * 24 * (dockedYoutube.slot.leftColumn ? -1 : 1) }
+        opacity: showing ? 1 : 0
+        visible: showing || opacity > 0
+        z: showing ? 1 : 0
+        transform: Translate { x: (1 - youtubePanel.opacity) * 24 * (youtubePanel.slot.leftColumn ? -1 : 1) }
         // (Not while the column itself opens or closes: it fades and slides already)
         Behavior on opacity {
-            enabled: dockedYoutube.slot.openness === 1
+            enabled: !window.compact && youtubePanel.slot.openness === 1
             NumberAnimation { duration: Theme.animPanel; easing.type: Theme.easingPanel }
         }
     }
     LibraryPanel {
-        id: dockedLibrary
+        id: libraryPanel
+        objectName: "libraryPanel"
         readonly property var slot: window.slotFor("library")
         readonly property bool current: slot.face === "library"
-        parent: slot.faces
+        readonly property bool showing: window.compact || current
+        parent: window.compact ? libraryPull.contentItem : slot.faces
         anchors.fill: parent
-        enabled: slot.faceEnabled
+        enabled: window.compact || slot.faceEnabled
+        showPinButton: !window.compact
         pinned: window.leftPinned === "library" || window.rightPinned === "library"
-        showCloseButton: !pinned
+        showCloseButton: window.compact || !pinned
         onPinToggled: window.togglePin("library")
-        onCloseRequested: window.closePanel("library")
+        onCloseRequested: window.compact ? libraryDrawer.close() : window.closePanel("library")
         onDetailsRequested: (path) => detailsDialog.show(path)
         onEditTagsRequested: (path) => detailsDialog.show(path, true)
         onSettingsRequested: window.openSettings()
         onFoldersSettingsRequested: window.openSettings(settingsPanel.libraryPage)
         onCurrentChanged: if (current) chooseSource() // opened: the choice between the libraries
-        opacity: current ? 1 : 0
-        visible: current || opacity > 0
-        z: current ? 1 : 0
-        transform: Translate { x: (1 - dockedLibrary.opacity) * 24 * (dockedLibrary.slot.leftColumn ? -1 : 1) }
+        opacity: showing ? 1 : 0
+        visible: showing || opacity > 0
+        z: showing ? 1 : 0
+        transform: Translate { x: (1 - libraryPanel.opacity) * 24 * (libraryPanel.slot.leftColumn ? -1 : 1) }
         // (Not while the column itself opens or closes: it fades and slides already)
         Behavior on opacity {
-            enabled: dockedLibrary.slot.openness === 1
+            enabled: !window.compact && libraryPanel.slot.openness === 1
             NumberAnimation { duration: Theme.animPanel; easing.type: Theme.easingPanel }
         }
     }
     HomePanel {
-        id: dockedHome
-        parent: window.slotFor("home").homeCard
+        id: homePanel
+        objectName: "homePanel"
+        parent: window.compact ? homePull.contentItem : window.slotFor("home").homeCard
         anchors.fill: parent
-        backdrop: parent ? parent.color : "transparent"
+        backdrop: window.compact ? homeSheet.color : parent ? parent.color : "transparent"
+        showPinButton: !window.compact
         pinned: window.leftPinned === "home" || window.rightPinned === "home"
-        showCloseButton: !pinned
+        showCloseButton: window.compact || !pinned
         onPinToggled: window.togglePin("home")
-        onCloseRequested: window.closePanel("home")
+        onCloseRequested: window.compact ? homeSheet.shown = false : window.closePanel("home")
     }
 
     // Half layout: drag in from an empty window edge to bring that side's panel back.
@@ -1102,16 +1114,6 @@ ApplicationWindow {
             PullToClose {
                 id: playlistPull
                 onPulledDown: playlistDrawer.close()
-
-                PlaylistPanel {
-                    id: drawerPlaylist
-                    anchors.fill: parent
-                    showCloseButton: true
-                    onCloseRequested: playlistDrawer.close()
-                    onDetailsRequested: (path) => detailsDialog.show(path)
-                    onImportM3uRequested: window.importM3u()
-                    onExportM3uRequested: (id, name) => window.exportM3u(id, name)
-                }
             }
         }
     }
@@ -1121,7 +1123,7 @@ ApplicationWindow {
         id: youtubeDrawer
         objectName: "youtubeDrawer"
         onAboutToShow: { youtubePull.reset(); window.playerUp = false }
-        onOpened: if (window.searchOnOpen) { window.searchOnOpen = false; drawerYoutube.focusSearch() }
+        onOpened: if (window.searchOnOpen) { window.searchOnOpen = false; youtubePanel.focusSearch() }
         onClosed: {
             window.searchOnOpen = false
             Qt.callLater(window.restoreBase, "youtube")
@@ -1133,18 +1135,8 @@ ApplicationWindow {
 
             PullToClose {
                 id: youtubePull
-                pageBusy: drawerYoutube.pageBusy
+                pageBusy: youtubePanel.pageBusy
                 onPulledDown: youtubeDrawer.close()
-
-                YouTubePanel {
-                    id: drawerYoutube
-                    objectName: "youtubePanel"
-                    anchors.fill: parent
-                    showPinButton: false
-                    showCloseButton: true
-                    onCloseRequested: youtubeDrawer.close()
-                    onSettingsRequested: window.openSettings()
-                }
             }
         }
     }
@@ -1153,8 +1145,8 @@ ApplicationWindow {
     SlidePanel {
         id: libraryDrawer
         objectName: "libraryDrawer"
-        onAboutToShow: { libraryPull.reset(); window.playerUp = false; drawerLibrary.chooseSource() }
-        onOpened: if (window.searchOnOpen) { window.searchOnOpen = false; drawerLibrary.focusSearch() }
+        onAboutToShow: { libraryPull.reset(); window.playerUp = false; libraryPanel.chooseSource() }
+        onOpened: if (window.searchOnOpen) { window.searchOnOpen = false; libraryPanel.focusSearch() }
         onClosed: {
             window.searchOnOpen = false
             Qt.callLater(window.restoreBase, "library")
@@ -1167,18 +1159,6 @@ ApplicationWindow {
             PullToClose {
                 id: libraryPull
                 onPulledDown: libraryDrawer.close()
-
-                LibraryPanel {
-                    id: drawerLibrary
-                    objectName: "libraryPanel"
-                    anchors.fill: parent
-                    showPinButton: false
-                    onCloseRequested: libraryDrawer.close()
-                    onDetailsRequested: (path) => detailsDialog.show(path)
-                    onEditTagsRequested: (path) => detailsDialog.show(path, true)
-                    onSettingsRequested: window.openSettings()
-                    onFoldersSettingsRequested: window.openSettings(settingsPanel.libraryPage)
-                }
             }
         }
     }
@@ -1254,16 +1234,6 @@ ApplicationWindow {
             PullToClose {
                 id: homePull
                 onPulledDown: homeSheet.shown = false
-
-                HomePanel {
-                    id: sheetHome
-                    objectName: "homePanel"
-                    anchors.fill: parent
-                    backdrop: homeSheet.color
-                    showPinButton: false
-                    showCloseButton: true
-                    onCloseRequested: homeSheet.shown = false
-                }
             }
         }
     }
