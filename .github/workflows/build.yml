@@ -34,6 +34,9 @@ jobs:
       # that to Visual Studio's own copy; Configure / Build pass ours instead.)
       CMP_VCPKG_DIR: ${{ github.workspace }}/vcpkg
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
+      LIBRARIES: windows
+    permissions:
+      contents: write # the stored libraries (draft release "ci-libraries")
     steps:
       - uses: actions/checkout@v5
       # Microsoft's compiler: its environment (vcvars64.bat) for the steps after
@@ -65,24 +68,48 @@ jobs:
           git -C "$CMP_VCPKG_DIR" checkout "$baseline"
           "$CMP_VCPKG_DIR/bootstrap-vcpkg.bat" -disableMetrics
           mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
-      - name: Built libraries from earlier runs
-        id: libraries
-        uses: actions/cache/restore@v5
-        with:
-          path: ${{ github.workspace }}/vcpkg-cache
-          key: vcpkg-windows-${{ hashFiles('release/vcpkg.json') }}
-          restore-keys: vcpkg-windows-
+      # Libraries built by an earlier run, kept on the draft release "ci-libraries"
+      # (GitHub's own cache drops them after 7 unused days). One file per
+      # platform and version of release/vcpkg.json. None, or unreadable: Configure
+      # builds them.
+      - &fetch-libraries
+        name: Built libraries from earlier runs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(git rev-parse HEAD:release/vcpkg.json) # (git's fingerprint of the file)
+          file="vcpkg-$LIBRARIES-$version.tar.gz"
+          echo "LIBRARIES_FILE=$file" >> "$GITHUB_ENV"
+          if gh release download ci-libraries -p "$file" -O libraries.tar.gz && tar -xzf libraries.tar.gz -C vcpkg-cache; then
+              echo "Restored from $file"
+          else
+              echo "No stored libraries ($file): Configure builds them"
+              rm -rf vcpkg-cache && mkdir vcpkg-cache
+          fi
+          rm -f libraries.tar.gz
+          (cd vcpkg-cache && find . -type f | sort) > libraries-before.txt
       - name: Configure (vcpkg builds the libraries here)
         env:
           VCPKG_ROOT: ${{ env.CMP_VCPKG_DIR }}
         run: cmake --preset windows-release -DCMAKE_PREFIX_PATH="${{ env.QT_ROOT_DIR }}"
-      # Kept even if our build fails below, so the next run doesn't rebuild them
-      - name: Keep the built libraries
-        if: always() && steps.libraries.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: ${{ github.workspace }}/vcpkg-cache
-          key: vcpkg-windows-${{ hashFiles('release/vcpkg.json') }}
+      # Only after Configure succeeded (never from a failed or cancelled run), and
+      # only if it built something the stored file didn't have
+      - &store-libraries
+        name: Store the built libraries
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd vcpkg-cache && find . -type f | sort) > libraries-after.txt
+          if [ "$(<libraries-before.txt)" = "$(<libraries-after.txt)" ]; then
+              echo "Nothing new built: $LIBRARIES_FILE stays as it is"
+          else
+              tar -czf "$LIBRARIES_FILE" -C vcpkg-cache .
+              gh release upload ci-libraries "$LIBRARIES_FILE" --clobber
+          fi
       - name: Build
         env:
           VCPKG_ROOT: ${{ env.CMP_VCPKG_DIR }}
@@ -175,6 +202,9 @@ jobs:
       VCPKG_ROOT: ${{ github.workspace }}/vcpkg
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
       NDK_VERSION: 27.2.12479018
+      LIBRARIES: android-arm64
+    permissions:
+      contents: write # the stored libraries (draft release "ci-libraries")
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -213,22 +243,10 @@ jobs:
           git -C "$VCPKG_ROOT" checkout "$baseline"
           "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
           mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
-      - name: Built libraries from earlier runs
-        id: libraries
-        uses: actions/cache/restore@v5
-        with:
-          path: ${{ github.workspace }}/vcpkg-cache
-          key: vcpkg-android-arm64-${{ hashFiles('release/vcpkg.json') }}
-          restore-keys: vcpkg-android-arm64-
+      - *fetch-libraries
       - name: Configure (vcpkg builds the libraries here)
         run: cmake --preset android-arm64
-      # Kept even if our build fails below, so the next run doesn't rebuild them
-      - name: Keep the built libraries
-        if: always() && steps.libraries.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: ${{ github.workspace }}/vcpkg-cache
-          key: vcpkg-android-arm64-${{ hashFiles('release/vcpkg.json') }}
+      - *store-libraries
       - name: Build the APK
         run: cmake --build --preset android-arm64 --target apk
       - name: Sign the APK
