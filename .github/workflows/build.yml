@@ -18,7 +18,7 @@ jobs:
         run: >
           dnf install -y --setopt=install_weak_deps=False
           git gcc-c++ cmake ninja-build pkgconf
-          qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel
+          qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel qt6-qtshadertools-devel
           ffmpeg-free-devel pipewire-devel taglib-devel libicu-devel libcurl-devel json-devel
       - uses: actions/checkout@v5
       - name: Configure
@@ -197,6 +197,9 @@ jobs:
       # the desktop Qt its build tools run from
       - name: Qt for Android
         run: |
+          # The shader tool (qsb, desktop Qt) needs these graphics libraries to start
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libfontconfig1
           pip install -q aqtinstall
           aqt install-qt linux android 6.10.3 android_arm64_v8a --autodesktop -m qtshadertools -O "$RUNNER_TEMP/Qt"
           # the shader tool runs from the desktop Qt, so it needs the module too
