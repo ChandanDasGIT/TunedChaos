@@ -7,6 +7,7 @@ import QtQuick.Templates as T
 // Main.qml sets from Theme (a style module can't import the app module).
 T.ToolTip {
     id: control
+    z: 1 // above the window's bars (Main)
 
     x: parent ? (parent.width - implicitWidth) / 2 : 0
     y: -implicitHeight - 6

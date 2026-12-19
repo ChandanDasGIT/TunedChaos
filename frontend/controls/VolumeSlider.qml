@@ -63,6 +63,7 @@ RowLayout {
     // while moods are ticked (a song can be in several); outside it or Back closes it.
     Popup {
         id: moodPicker
+        z: 1 // above the window's bars (Main)
 
         readonly property var emoji: ["😄", "😢", "🥱", "😨", "🤘", "💃"] // in MoodsController's order
 

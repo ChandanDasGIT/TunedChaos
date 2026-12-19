@@ -8,6 +8,7 @@ import QtQuick.Layouts
 // failure, and an update that didn't take (unfinished), next to "Try again".
 Popup {
     id: root
+    z: 1 // above the window's bars (Main)
 
     property var updater: null
     property string version

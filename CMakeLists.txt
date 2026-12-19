@@ -96,6 +96,8 @@ add_library(backend STATIC
     backend/hosted/hostedstore/hostedstore.h
     backend/hosted/jellyfin/jellyfin.cpp
     backend/hosted/jellyfin/jellyfin.h
+    backend/layout/navpick.cpp
+    backend/layout/navpick.h
     backend/library/letterindex/letterindex.cpp
     backend/library/letterindex/letterindex.h
     backend/library/metadata/metadata.cpp
@@ -284,6 +286,8 @@ qt_add_qml_module(TunedChaos
         wrapper/albumart/covercontroller.h
         wrapper/albumart/coverpalette.cpp
         wrapper/albumart/coverpalette.h
+        wrapper/layout/layoutWrap.cpp
+        wrapper/layout/layoutWrap.h
         wrapper/history/historycontroller.cpp
         wrapper/history/historycontroller.h
         wrapper/library/librarycontroller.cpp
@@ -332,6 +336,7 @@ qt_add_qml_module(TunedChaos
         frontend/Theme.qml
         frontend/Util.qml
         frontend/common/GlassBackdrop.qml
+        frontend/common/HeaderGlass.qml
         frontend/Icon.qml
         frontend/controls/ControlButton.qml
         frontend/controls/FadeLabel.qml
@@ -427,6 +432,7 @@ target_include_directories(TunedChaos PRIVATE
     wrapper/files
     wrapper/history
     wrapper/hosted
+    wrapper/layout
     wrapper/library
     wrapper/locallibrary
     wrapper/loudness

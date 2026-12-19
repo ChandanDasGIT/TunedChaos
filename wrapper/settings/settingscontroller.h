@@ -147,16 +147,24 @@ class SettingsController : public QObject
     // How strongly the background takes the cover's colour (0 under a fixed theme)
     Q_PROPERTY(qreal coverTint READ coverTint NOTIFY coverTintChanged)
     // Glass panels: the mode ("off" / "liquid"), the modes there are
-    // ([{ id, name }]), the strength slider (0..1), and what the panels draw
+    // ([{ id, name }]), the clearness slider (0..1), and what the glass draws
     Q_PROPERTY(QString glassMode READ glassMode WRITE setGlassMode NOTIFY glassChanged)
     Q_PROPERTY(QVariantList glassModes READ glassModes CONSTANT)
-    Q_PROPERTY(qreal liquidAmount READ liquidAmount WRITE setLiquidAmount NOTIFY glassChanged)
-    Q_PROPERTY(bool glassBackdrop READ glassBackdrop NOTIFY glassChanged)
+    Q_PROPERTY(qreal glassClearness READ glassClearness WRITE setGlassClearness NOTIFY glassChanged)
+    Q_PROPERTY(qreal glassFrost READ glassFrost WRITE setGlassFrost NOTIFY glassChanged)
+    Q_PROPERTY(bool glassOn READ glassOn NOTIFY glassChanged)
+    Q_PROPERTY(bool glassThroughBars READ glassThroughBars NOTIFY glassChanged)
     Q_PROPERTY(qreal glassBlur READ glassBlur NOTIFY glassChanged)
     Q_PROPERTY(qreal glassRefraction READ glassRefraction NOTIFY glassChanged)
-    Q_PROPERTY(qreal glassRim READ glassRim NOTIFY glassChanged)
-    Q_PROPERTY(qreal glassTint READ glassTint NOTIFY glassChanged)
-    Q_PROPERTY(bool liquidSlider READ liquidSlider NOTIFY glassChanged)
+    Q_PROPERTY(qreal glassSaturation READ glassSaturation NOTIFY glassChanged)
+    Q_PROPERTY(qreal glassOutline READ glassOutline NOTIFY glassChanged)
+    Q_PROPERTY(qreal glassBarTint READ glassBarTint NOTIFY glassChanged)
+    Q_PROPERTY(qreal glassPanelTint READ glassPanelTint NOTIFY glassChanged)
+    Q_PROPERTY(qreal glassHaze READ glassHaze NOTIFY glassChanged)
+    Q_PROPERTY(qreal glassPictureScale READ glassPictureScale NOTIFY glassChanged)
+    Q_PROPERTY(qreal glassGrain READ glassGrain NOTIFY glassChanged)
+    Q_PROPERTY(bool frostSlider READ frostSlider NOTIFY glassChanged)
+    Q_PROPERTY(bool clearnessSlider READ clearnessSlider NOTIFY glassChanged)
     // Interface size (1 = 100%), applied at the next start; activeInterfaceScale: this run's
     Q_PROPERTY(qreal interfaceScale READ interfaceScale WRITE setInterfaceScale NOTIFY interfaceScaleChanged)
     Q_PROPERTY(qreal activeInterfaceScale READ activeInterfaceScale CONSTANT)
@@ -338,14 +346,23 @@ public:
     QString glassMode() const;
     void setGlassMode(const QString &id);
     QVariantList glassModes() const;
-    qreal liquidAmount() const;
-    void setLiquidAmount(qreal amount);
-    bool glassBackdrop() const;
+    qreal glassClearness() const;
+    void setGlassClearness(qreal clearness);
+    qreal glassFrost() const;
+    void setGlassFrost(qreal frost);
+    bool glassOn() const;
+    bool glassThroughBars() const;
     qreal glassBlur() const;
     qreal glassRefraction() const;
-    qreal glassRim() const;
-    qreal glassTint() const;
-    bool liquidSlider() const;
+    qreal glassSaturation() const;
+    qreal glassOutline() const;
+    qreal glassBarTint() const;
+    qreal glassPanelTint() const;
+    qreal glassHaze() const;
+    qreal glassPictureScale() const;
+    qreal glassGrain() const;
+    bool frostSlider() const;
+    bool clearnessSlider() const;
     void setCoverTintStrength(qreal strength);
     qreal interfaceScale() const;
     void setInterfaceScale(qreal scale);

@@ -14,6 +14,7 @@ import Qt.labs.folderlistmodel
 // and a click picks one; { save: true, name: "x.m3u8" } adds a file name field.
 Popup {
     id: root
+    z: 1 // above the window's bars (Main)
 
     property string title: qsTr("Choose a folder")
     property string acceptText: qsTr("Use this folder")

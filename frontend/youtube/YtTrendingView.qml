@@ -15,6 +15,7 @@ Item {
 
     ListView {
         id: list
+        bottomMargin: Util.barsInset
         anchors.fill: parent
         clip: true
         model: YouTubeController.trendingSongs

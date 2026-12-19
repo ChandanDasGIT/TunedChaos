@@ -306,6 +306,7 @@ Item {
         // Songs, the list of albums / artists / playlists, or a folder's folders and songs
         ListView {
             id: list
+            bottomMargin: Util.barsInset
             anchors.fill: parent
             anchors.leftMargin: Theme.spacing
             anchors.rightMargin: Theme.spacing
@@ -465,6 +466,7 @@ Item {
             }
 
             ListView {
+                bottomMargin: Util.barsInset
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.leftMargin: Theme.spacing

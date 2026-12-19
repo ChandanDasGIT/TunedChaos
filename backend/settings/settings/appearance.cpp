@@ -46,17 +46,40 @@ const GlassMode &glassMode(const std::string &id)
     return found != modes.end() ? *found : modes.front();
 }
 
-double glassAmount(double amount)
+double glassClearness(double clearness)
 {
-    return std::clamp(amount, 0.0, 1.0);
+    return std::clamp(clearness, 0.0, 1.0);
 }
 
-GlassLook glassLook(const std::string &modeId, double liquidAmount)
+double glassFrost(double frost)
+{
+    return std::clamp(frost, 0.0, 1.0);
+}
+
+GlassLook glassLook(const std::string &modeId, double clearness, double frost)
 {
     if (glassMode(modeId).id == "liquid") {
-        // Clear glass: a light frost, the edges bend the picture, a bright rim.
-        const double amount = glassAmount(liquidAmount);
-        return {true, 0.1 + 0.2 * amount, amount, 0.3 + 0.5 * amount, 0.55, true};
+        // What scrolls under the bars shows through, softly blurred and a little
+        // more colourful; the edges bend it. Clearness is how much shows through
+        // the bars' and panels' colour: 0 none, 1 all.
+        // Frost: blurred, milky and grainy; none of it at 0 (sharp, read at full size).
+        const double clear = glassClearness(clearness);
+        const double frosted = glassFrost(frost);
+        GlassLook look;
+        look.on = true;
+        look.throughBars = true;
+        look.blur = 2.4 * frosted;
+        look.pictureScale = frosted > 0 ? 0.5 : 1;
+        look.refraction = 1;
+        look.saturation = 0.6;
+        look.outline = 0.35;
+        look.barTint = 1 - clear;
+        look.panelTint = 1 - clear;
+        look.haze = 0.45 * frosted;
+        look.grain = 0.16 * frosted;
+        look.clearnessSlider = true;
+        look.frostSlider = true;
+        return look;
     }
     return {};
 }

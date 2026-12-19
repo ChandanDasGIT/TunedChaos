@@ -158,10 +158,6 @@ Rectangle {
     radius: Theme.radiusCard
     border.color: Theme.border
 
-    GlassBackdrop {
-        radius: root.radius
-    }
-
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 1 // inside the border
@@ -174,6 +170,10 @@ Rectangle {
             color: Theme.fillSoft
             topLeftRadius: Theme.radiusCard - 1
             topRightRadius: Theme.radiusCard - 1
+
+            HeaderGlass {
+                scrollArea: root
+            }
 
             RowLayout {
                 anchors.fill: parent
@@ -926,7 +926,7 @@ Rectangle {
                             SettingsRow {
                                 Layout.fillWidth: true
                                 title: qsTr("Glass panels")
-                                description: qsTr("The panels show the playing song's cover through them.")
+                                description: qsTr("Lists scroll on under the bars and the panel headers, which show them through the glass.")
                             }
 
                             Flow {
@@ -949,9 +949,9 @@ Rectangle {
 
                             SettingsRow {
                                 Layout.fillWidth: true
-                                title: qsTr("Liquid glass strength")
-                                description: qsTr("How strongly the edges of the panels bend and catch the light.")
-                                enabled: SettingsController.liquidSlider
+                                title: qsTr("Glass clearness")
+                                description: qsTr("How clearly you see what is behind the glass.")
+                                enabled: SettingsController.clearnessSlider
 
                                 RowLayout {
                                     spacing: Theme.spacing
@@ -960,15 +960,44 @@ Rectangle {
                                         implicitWidth: 140
                                         from: 0
                                         to: 1
-                                        value: SettingsController.liquidAmount
-                                        onMoved: SettingsController.liquidAmount = value
+                                        value: SettingsController.glassClearness
+                                        onMoved: SettingsController.glassClearness = value
                                     }
 
                                     Label {
                                         textFormat: Text.PlainText
                                         Layout.preferredWidth: 38
                                         horizontalAlignment: Text.AlignRight
-                                        text: Math.round(SettingsController.liquidAmount * 100) + "%"
+                                        text: Math.round(SettingsController.glassClearness * 100) + "%"
+                                        color: Theme.text
+                                        font.pixelSize: Theme.fontSize
+                                        font.features: { "tnum": 1 }
+                                    }
+                                }
+                            }
+
+                            SettingsRow {
+                                Layout.fillWidth: true
+                                title: qsTr("Frost")
+                                description: qsTr("How frosted the glass is: blurrier, milkier and grainier.")
+                                enabled: SettingsController.frostSlider
+
+                                RowLayout {
+                                    spacing: Theme.spacing
+
+                                    ThemedSlider {
+                                        implicitWidth: 140
+                                        from: 0
+                                        to: 1
+                                        value: SettingsController.glassFrost
+                                        onMoved: SettingsController.glassFrost = value
+                                    }
+
+                                    Label {
+                                        textFormat: Text.PlainText
+                                        Layout.preferredWidth: 38
+                                        horizontalAlignment: Text.AlignRight
+                                        text: Math.round(SettingsController.glassFrost * 100) + "%"
                                         color: Theme.text
                                         font.pixelSize: Theme.fontSize
                                         font.features: { "tnum": 1 }
@@ -2125,6 +2154,7 @@ Rectangle {
             id: searchField
             Layout.fillWidth: true
             Layout.margins: Theme.spacing + 2
+            Layout.bottomMargin: Theme.spacing + 2 + Util.barsInset // above the window's bars
             implicitHeight: 40
             leftPadding: 40
             rightPadding: text !== "" ? 40 : 16
@@ -2276,6 +2306,7 @@ Rectangle {
     // One page: its cards, scrolling (the header shows its name); fades in when shown.
     component SettingsPage: ScrollView {
         id: settingsPage
+
 
         Component.onCompleted: {
             const flick = contentItem as Flickable

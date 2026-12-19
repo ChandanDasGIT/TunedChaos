@@ -7,6 +7,7 @@ import QtQuick.Controls
 // submenus, quick fade/scale. Use Actions (icon.name = an Icon name).
 Menu {
     id: root
+    z: 1 // above the window's bars (Main)
 
     // Counted while open, so Esc / Back only closes the menu (Main's goBack waits).
     property bool countedOpen: false

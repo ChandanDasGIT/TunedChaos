@@ -9,6 +9,7 @@ import QtQuick.Layouts
 // how many songs it keeps. The number of songs it would have updates as you go.
 Popup {
     id: root
+    z: 1 // above the window's bars (Main)
 
     // The playlist being edited (see SmartPlaylistsController); "" id = a new one.
     property string playlistId: ""

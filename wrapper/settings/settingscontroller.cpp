@@ -40,7 +40,8 @@ constexpr const char *HistoryYouTubeKey = "history.youtube";
 constexpr const char *ThemeModeKey = "appearance.theme";
 constexpr const char *ColorThemeKey = "appearance.colorTheme";
 constexpr const char *GlassModeKey = "appearance.glass";
-constexpr const char *LiquidAmountKey = "appearance.liquidAmount";
+constexpr const char *GlassClearnessKey = "appearance.glassClearness";
+constexpr const char *GlassFrostKey = "appearance.glassFrost";
 constexpr const char *CoverSizeKey = "appearance.coverSize";
 constexpr const char *SeekbarStyleKey = "appearance.seekbar";
 constexpr const char *SeekbarThumbKey = "appearance.seekbarThumb";
@@ -1348,17 +1349,32 @@ QVariantList SettingsController::glassModes() const
     return list;
 }
 
-qreal SettingsController::liquidAmount() const
+qreal SettingsController::glassClearness() const
 {
-    return Appearance::glassAmount(m_settings->doubleValue(LiquidAmountKey, Appearance::DefaultGlassAmount));
+    return Appearance::glassClearness(m_settings->doubleValue(GlassClearnessKey, Appearance::DefaultGlassClearness));
 }
 
-void SettingsController::setLiquidAmount(qreal amount)
+void SettingsController::setGlassClearness(qreal clearness)
 {
-    amount = Appearance::glassAmount(amount);
-    if (qFuzzyCompare(amount + 1, liquidAmount() + 1))
+    clearness = Appearance::glassClearness(clearness);
+    if (qFuzzyCompare(clearness + 1, glassClearness() + 1))
         return;
-    m_settings->setDouble(LiquidAmountKey, amount);
+    m_settings->setDouble(GlassClearnessKey, clearness);
+    scheduleSave();
+    emit glassChanged();
+}
+
+qreal SettingsController::glassFrost() const
+{
+    return Appearance::glassFrost(m_settings->doubleValue(GlassFrostKey, Appearance::DefaultGlassFrost));
+}
+
+void SettingsController::setGlassFrost(qreal frost)
+{
+    frost = Appearance::glassFrost(frost);
+    if (qFuzzyCompare(frost + 1, glassFrost() + 1))
+        return;
+    m_settings->setDouble(GlassFrostKey, frost);
     scheduleSave();
     emit glassChanged();
 }
@@ -1366,16 +1382,23 @@ void SettingsController::setLiquidAmount(qreal amount)
 namespace {
 GlassLook look(const SettingsController &s)
 {
-    return Appearance::glassLook(s.glassMode().toStdString(), s.liquidAmount());
+    return Appearance::glassLook(s.glassMode().toStdString(), s.glassClearness(), s.glassFrost());
 }
 } // namespace
 
-bool SettingsController::glassBackdrop() const { return look(*this).backdrop; }
+bool SettingsController::glassOn() const { return look(*this).on; }
+bool SettingsController::glassThroughBars() const { return look(*this).throughBars; }
 qreal SettingsController::glassBlur() const { return look(*this).blur; }
 qreal SettingsController::glassRefraction() const { return look(*this).refraction; }
-qreal SettingsController::glassRim() const { return look(*this).rim; }
-qreal SettingsController::glassTint() const { return look(*this).tint; }
-bool SettingsController::liquidSlider() const { return look(*this).liquidSlider; }
+qreal SettingsController::glassSaturation() const { return look(*this).saturation; }
+qreal SettingsController::glassOutline() const { return look(*this).outline; }
+qreal SettingsController::glassBarTint() const { return look(*this).barTint; }
+qreal SettingsController::glassPanelTint() const { return look(*this).panelTint; }
+qreal SettingsController::glassHaze() const { return look(*this).haze; }
+qreal SettingsController::glassPictureScale() const { return look(*this).pictureScale; }
+qreal SettingsController::glassGrain() const { return look(*this).grain; }
+bool SettingsController::frostSlider() const { return look(*this).frostSlider; }
+bool SettingsController::clearnessSlider() const { return look(*this).clearnessSlider; }
 
 qreal SettingsController::interfaceScale() const
 {

@@ -49,7 +49,9 @@ QtObject {
     // Behind dialogs; under panels (softens the cover tint); the lyrics capsule
     readonly property color scrim:      isDark ? "#99000000" : "#59000000"
     readonly property color panelShade: isDark ? "#4d000000" : "#73ffffff"
-    readonly property color glassShade: isDark ? "#40000000" : "#59ffffff" // over a glass panel's backdrop
+    // A glass bar's colour over what shows through it (how much: Settings > Glass clearness)
+    readonly property color glassShade: withAlpha(isDark ? "#141419" : "#ffffff", SettingsController.glassBarTint)
+    readonly property color glassHaze: isDark ? "#2a2a33" : "#ffffff" // the colour frost turns glass towards
     readonly property color capsule:    isDark ? "#33000000" : "#14000000"
     readonly property color miniPlayer: isDark ? "#e61b1b23" : "#f2ffffff"
     readonly property color tooltip:    isDark ? "#f21f1f28" : "#f2ffffff"

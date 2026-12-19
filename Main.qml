@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Controls
 
 ApplicationWindow {
@@ -639,53 +638,14 @@ ApplicationWindow {
     onLibraryDockedChanged: if (libraryDocked) libraryDrawer.close()
     onHomeDockedChanged: if (homeDocked) homeSheet.shown = false
 
-    // The background. With glass panels on, the playing song's cover lies under
-    // the tint, and the panels show it blurred (common/GlassBackdrop.qml).
-    Item {
-        id: backdrop
+    Rectangle {
+        id: windowBackground
         anchors.fill: parent
-
-        Image {
-            anchors.fill: parent
-            visible: SettingsController.glassBackdrop
-            source: visible ? Util.coverSource(PlayerController.source, PlaylistController.currentThumbnail) : ""
-            sourceSize: Qt.size(512, 512)
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            cache: false
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: window.tint }
+            // Dark mode: deepens to near black; light mode: only a slight shade.
+            GradientStop { position: 1.0; color: Qt.darker(window.tint, Theme.isDark ? 2.2 : 1.12) }
         }
-
-        Rectangle {
-            anchors.fill: parent
-            opacity: SettingsController.glassTint
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: window.tint }
-                // Dark mode: deepens to near black; light mode: only a slight shade.
-                GradientStop { position: 1.0; color: Qt.darker(window.tint, Theme.isDark ? 2.2 : 1.12) }
-            }
-        }
-    }
-
-    MultiEffect {
-        id: blurredBackdrop
-        anchors.fill: backdrop
-        visible: SettingsController.glassBackdrop
-        source: backdrop
-        blurEnabled: true
-        blur: SettingsController.glassBlur
-        blurMax: 64
-        autoPaddingEnabled: false
-    }
-
-    // What the glass panels read; it doesn't draw itself.
-    ShaderEffectSource {
-        id: glassSource
-        anchors.fill: backdrop
-        visible: false
-        sourceItem: SettingsController.glassBackdrop ? blurredBackdrop : null
-        hideSource: true
-        live: true
-        Component.onCompleted: Util.glassBackdrop = glassSource
     }
 
     // Panels float as rounded cards over the tinted background.
@@ -714,7 +674,7 @@ ApplicationWindow {
                 SettingsController.panelShare = (side.width - side.gaps) / (width - Theme.cardGap)
         }
         // The columns' height once the floating mini player has come / gone (see bottomMargin)
-        readonly property real targetHeight: height + floatingMini.height * (1 + Theme.cardGap / floatingMini.fullHeight)
+        readonly property real targetHeight: window.underBars ? height : height + floatingMini.height * (1 + Theme.cardGap / floatingMini.fullHeight)
                                              - (floatingMini.shown ? floatingMini.fullHeight + Theme.cardGap : 0)
         // The gaps between the cards belong to the side columns (on the player's
         // side), so a gap opens and closes with its column, never all at once.
@@ -732,8 +692,9 @@ ApplicationWindow {
         // Room for the navigation bar and the floating mini player under the columns.
         // The gap above the mini player grows with it, so the columns shrink and
         // grow smoothly as it slides in and out.
-        anchors.bottomMargin: window.height - navBar.y + Theme.cardGap
-                              + floatingMini.height * (1 + Theme.cardGap / floatingMini.fullHeight)
+        anchors.bottomMargin: window.underBars ? Theme.cardGap + window.safeBottom
+                                               : window.height - navBar.y + Theme.cardGap
+                                                 + floatingMini.height * (1 + Theme.cardGap / floatingMini.fullHeight)
         orientation: Qt.Horizontal
 
         // The divider takes no room (the gaps are in the columns, see leftGap):
@@ -1041,9 +1002,12 @@ ApplicationWindow {
     readonly property bool settingsSheetOpen: settingsSheet.shown && !settingsPull.closing
     readonly property bool anyDrawerOpen: queueDrawerOpen || youtubeDrawerOpen || libraryDrawerOpen
                                           || homeSheetOpen || settingsSheetOpen
+    // The bars sit in the popup layer, above the drawers (z 0; their cards run
+    // on under the bars with glass, see underBars) and below every other popup (z 1).
     MiniPlayer {
         id: floatingMini
         objectName: "floatingMini"
+        parent: Overlay.overlay
         enabled: !window.dialogOpen
         anchors.left: parent.left
         anchors.right: parent.right
@@ -1053,7 +1017,9 @@ ApplicationWindow {
         anchors.bottomMargin: Theme.cardGap
         height: implicitHeight
         radius: Theme.radiusCard
-        z: 5
+        z: 0.5
+        glassBehind: window.underBars ? window.contentItem : null
+        glassDrawer: window.underBars ? window.openDrawer : null
         active: window.compact && window.anyDrawerOpen
         acceptsDrops: true
         onOpenPlayerRequested: {
@@ -1070,6 +1036,7 @@ ApplicationWindow {
     NavBar {
         id: navBar
         objectName: "navBar"
+        parent: Overlay.overlay
         enabled: !window.dialogOpen
         readonly property real room: parent.width - 2 * Theme.cardGap - window.safeLeft - window.safeRight
 
@@ -1079,7 +1046,9 @@ ApplicationWindow {
         anchors.horizontalCenterOffset: (window.safeLeft - window.safeRight) / 2
         width: window.compact ? room : Math.min(room, 560)
         height: implicitHeight
-        z: 5
+        z: 0.5
+        glassBehind: window.underBars ? window.contentItem : null
+        glassDrawer: window.underBars ? window.openDrawer : null
         // Phones: the default panel's button gives way to the player's
         panels: SettingsController.panelOrder.filter((panel) => !window.panelHidden(panel))
                 .map((panel) => panel === window.basePanel ? "player" : panel)
@@ -1097,8 +1066,25 @@ ApplicationWindow {
         onSettingsClicked: window.toggleSettings()
     }
 
-    // Phone size: the panels end above the mini player and the navigation bar.
-    readonly property real drawerHeight: navBar.y - (PlayerController.hasTrack ? floatingMini.fullHeight + Theme.cardGap : 0)
+    // Phone size: the panels end above the mini player and the navigation bar
+    // (with glass, their cards run on under them; the drawers themselves end
+    // above, so the bars still take their taps).
+    readonly property real barsFreeHeight: navBar.y - (PlayerController.hasTrack ? floatingMini.fullHeight + Theme.cardGap : 0)
+    readonly property real drawerHeight: underBars ? height - safeBottom : barsFreeHeight
+
+    // Glass: content runs on under the bars, which show it through them; lists
+    // keep `Util.barsInset` free at their end, so their last rows come clear of the bars.
+    readonly property bool underBars: SettingsController.glassThroughBars
+    readonly property real barsTop: navBar.y - floatingMini.height * (1 + Theme.cardGap / floatingMini.fullHeight)
+    Binding {
+        target: Util
+        property: "barsInset"
+        value: window.underBars ? Math.max(0, window.height - window.safeBottom - window.barsTop) : 0
+    }
+    // The drawer the bars show through them (its layer is apart from the window's)
+    readonly property Item openDrawer: playlistDrawer.visible ? playlistDrawer.contentItem
+                                     : youtubeDrawer.visible ? youtubeDrawer.contentItem
+                                     : libraryDrawer.visible ? libraryDrawer.contentItem : null
 
     // Phone size: the Queue slides up over the player, like every panel here.
     SlidePanel {
@@ -1190,7 +1176,9 @@ ApplicationWindow {
             height: parent.height - 2 * Theme.cardGap - window.safeTop - window.keyboardOverlap(parent)
             y: Theme.cardGap + window.safeTop + down * (parent.height - Theme.cardGap - window.safeTop) + settingsPull.pull
             radius: Theme.radiusCard
-            color: Theme.isDark ? Qt.darker(window.tint, 1.6) : Qt.tint(window.tint, "#b3ffffff")
+            color: SettingsController.glassOn ? "transparent" : window.cardColor
+
+            PanelGlass {}
 
             Behavior on down { NumberAnimation { duration: Theme.animPanel; easing.type: Theme.easingPanel } }
 
@@ -1227,7 +1215,9 @@ ApplicationWindow {
             height: parent.height - 2 * Theme.cardGap - window.safeTop
             y: Theme.cardGap + window.safeTop + down * (parent.height - Theme.cardGap - window.safeTop) + homePull.pull
             radius: Theme.radiusCard
-            color: Theme.isDark ? Qt.darker(window.tint, 1.6) : Qt.tint(window.tint, "#b3ffffff")
+            color: SettingsController.glassOn ? "transparent" : window.cardColor
+
+            PanelGlass {}
 
             Behavior on down { NumberAnimation { duration: Theme.animPanel; easing.type: Theme.easingPanel } }
 
@@ -1299,12 +1289,12 @@ ApplicationWindow {
         x: 0
         y: 0
         width: window.width
-        height: window.drawerHeight
+        height: window.barsFreeHeight
         padding: 0
         modal: false
         dim: false
         focus: true
-        clip: true // the card comes from under the mini player
+        clip: !window.underBars // the card comes from under the mini player
         closePolicy: Popup.NoAutoClose // Esc / Back: window.goBack()
         background: Item {}
         enter: Transition {
@@ -1371,6 +1361,27 @@ ApplicationWindow {
 
     // A drawer's panel: an inset rounded card on a solid tinted background that
     // grows slightly and brightens as the drawer opens.
+    // A sliding panel's colour, or with glass, its glass: the background and the
+    // player behind it show through, blurred, under this colour (Settings > Glass clearness).
+    readonly property color cardColor: Theme.isDark ? Qt.darker(window.tint, 1.6) : Qt.tint(window.tint, "#b3ffffff")
+    component PanelGlass: GlassBackdrop {
+        id: panelGlass
+        radius: Theme.radiusCard
+        behind: windowBackground
+        over: split
+        shadeColor: Theme.withAlpha(window.cardColor, SettingsController.glassPanelTint)
+
+        FrameAnimation {
+            running: panelGlass.visible && panelGlass.parent.visible
+            onTriggered: {
+                const at = panelGlass.mapToItem(windowBackground, 0, 0)
+                const inSplit = panelGlass.mapToItem(split, 0, 0)
+                panelGlass.behindRect = Qt.rect(at.x, at.y, panelGlass.width, panelGlass.height)
+                panelGlass.overRect = Qt.rect(inSplit.x, inSplit.y, panelGlass.width, panelGlass.height)
+            }
+        }
+    }
+
     component DrawerCard: Rectangle {
         required property SlidePanel drawer
         property real pull: 0 // dragged down (PullToClose)
@@ -1379,12 +1390,15 @@ ApplicationWindow {
         transform: Translate { y: pull + (1 - drawer.position) * (height + 2 * Theme.cardGap) }
         anchors.fill: parent
         anchors.margins: Theme.cardGap
+        anchors.bottomMargin: Theme.cardGap - (window.drawerHeight - window.barsFreeHeight)
         anchors.topMargin: Theme.cardGap + window.safeTop
         anchors.leftMargin: Theme.cardGap + window.safeLeft
         anchors.rightMargin: Theme.cardGap + window.safeRight
         radius: Theme.radiusCard
-        color: Theme.isDark ? Qt.darker(window.tint, 1.6) : Qt.tint(window.tint, "#b3ffffff")
+        color: SettingsController.glassOn ? "transparent" : window.cardColor
         scale: 0.96 + 0.04 * drawer.position
+
+        PanelGlass {}
         opacity: 0.4 + 0.6 * drawer.position
     }
 

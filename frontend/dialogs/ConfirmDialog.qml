@@ -5,6 +5,7 @@ import QtQuick.Layouts
 // "Are you sure?" dialog with a red confirm button.
 Popup {
     id: root
+    z: 1 // above the window's bars (Main)
 
     property string title
     property string message

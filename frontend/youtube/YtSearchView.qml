@@ -170,6 +170,7 @@ Item {
             }
 
             ListView {
+                bottomMargin: Util.barsInset
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.leftMargin: Theme.spacing
@@ -243,6 +244,7 @@ Item {
         // ---- Results
         ListView {
             id: list
+            bottomMargin: Util.barsInset
             populate: ListPopulate {}
             Layout.fillWidth: true
             Layout.fillHeight: true

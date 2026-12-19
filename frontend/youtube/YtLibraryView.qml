@@ -133,6 +133,7 @@ Item {
         }
 
         ListView {
+            bottomMargin: Util.barsInset
             populate: ListPopulate {}
             Layout.fillWidth: true
             Layout.fillHeight: true

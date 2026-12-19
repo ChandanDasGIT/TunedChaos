@@ -10,6 +10,7 @@ import QtQuick.Layouts
 // changes only when Save is pressed.
 Popup {
     id: root
+    z: 1 // above the window's bars (Main)
 
     // [{ title, collapsible, fields: [{ label, value }] }]
     property var sections: []

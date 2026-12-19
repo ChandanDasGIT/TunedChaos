@@ -5,6 +5,7 @@ import QtQuick.Layouts
 // Small dialog asking for a name (new playlist / rename).
 Popup {
     id: root
+    z: 1 // above the window's bars (Main)
 
     property string title
     signal accepted(string name)

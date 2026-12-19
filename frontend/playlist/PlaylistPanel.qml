@@ -94,10 +94,6 @@ Rectangle {
     radius: Theme.radiusCard
     border.color: Theme.border
 
-    GlassBackdrop {
-        radius: root.radius
-    }
-
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 1 // inside the border
@@ -111,6 +107,10 @@ Rectangle {
             color: Theme.fillSoft
             topLeftRadius: Theme.radiusCard - 1
             topRightRadius: Theme.radiusCard - 1
+
+            HeaderGlass {
+                scrollArea: root
+            }
 
             // Narrow panels: the icon buttons keep their room; the playlist name
             // shrinks (cut with "…") and the summary chip goes first.
@@ -406,6 +406,7 @@ Rectangle {
 
         ListView {
             id: list
+            bottomMargin: Util.barsInset
             populate: ListPopulate {}
             Layout.fillWidth: true
             Layout.fillHeight: true

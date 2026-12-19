@@ -58,7 +58,7 @@ Rectangle {
         anchors.fill: parent
         // Room for the power button when it shows; otherwise the cover gets it.
         anchors.topMargin: SettingsController.backgroundPlayback ? 56 : Theme.padding
-        anchors.bottomMargin: 4
+        anchors.bottomMargin: 4 + Util.barsInset
     }
 
     Column {

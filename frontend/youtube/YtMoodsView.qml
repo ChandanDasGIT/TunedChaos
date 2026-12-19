@@ -21,6 +21,7 @@ Item {
     }
 
     Flickable {
+        bottomMargin: Util.barsInset
         anchors.fill: parent
         contentHeight: groups.implicitHeight + Theme.padding
         clip: true

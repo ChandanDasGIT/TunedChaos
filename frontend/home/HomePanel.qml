@@ -71,13 +71,13 @@ Rectangle {
         opacity: root.scrolled && (root.showPinButton || root.showCloseButton) ? 1 : 0
 
         Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
+
+        HeaderGlass {
+            scrollArea: root
+        }
     }
     radius: Theme.radiusCard
     border.color: Theme.border
-
-    GlassBackdrop {
-        radius: root.radius
-    }
 
     // Pin / close, top right
     Row {
@@ -115,6 +115,7 @@ Rectangle {
     // ---- The overview
     Flickable {
         id: overview
+        bottomMargin: Util.barsInset
         anchors.fill: parent
         anchors.margins: 1
         anchors.bottomMargin: 6
@@ -671,6 +672,7 @@ Rectangle {
 
         ListView {
             id: moodList
+            bottomMargin: Util.barsInset
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.leftMargin: Theme.spacing
@@ -753,6 +755,7 @@ Rectangle {
 
         ListView {
             id: historyList
+            bottomMargin: Util.barsInset
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.leftMargin: Theme.spacing
@@ -812,6 +815,7 @@ Rectangle {
     // ---- Your stats
     Flickable {
         id: statsPage
+        bottomMargin: Util.barsInset
         anchors.fill: parent
         anchors.margins: 1
         anchors.bottomMargin: 6

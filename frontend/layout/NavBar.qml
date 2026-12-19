@@ -3,8 +3,8 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 // The floating bar at the bottom of the window: the panels in `panels`, then
-// Settings, each an icon over its name. What is open is marked with a pill behind
-// its icon. Wide windows get a compact, centered bar; phone-size ones a full-width
+// Settings, each an icon over its name. What is open has its icon and
+// name in the accent colour (with glass, also a bubble behind it). Wide windows get a compact, centered bar; phone-size ones a full-width
 // bar. Two panels or more share the width; with fewer, a toy seek bar fills it.
 Rectangle {
     id: root
@@ -38,15 +38,68 @@ Rectangle {
     color: Theme.miniPlayer
     border.color: Theme.border
 
+    // Glass: what lies under the bar shows through it, from the window
+    // (`glassBehind`) and the open drawer over it (`glassDrawer`)
+    property Item glassBehind: null
+    property Item glassDrawer: null
+
     GlassBackdrop {
         radius: root.radius
+        behind: root.glassBehind
+        over: root.glassDrawer
+        behindRect: Qt.rect(root.x, root.y, root.width, root.height)
+    }
+
+    // Glass: a bubble behind the open panel's button. Dragging along the bar
+    // carries it; letting go presses the button it is over (LayoutWrap).
+    property Item openButton: null
+    Rectangle {
+        id: bubble
+        readonly property bool dragging: barDrag.active
+        visible: SettingsController.glassOn && (root.openButton !== null || dragging)
+        y: 4
+        height: parent.height - 8
+        width: root.openButton ? root.openButton.width : 72
+        x: row.x + (dragging ? Math.max(0, Math.min(row.width - width, barDrag.fingerX - width / 2))
+                             : root.openButton ? root.openButton.x : 0)
+        radius: root.radius - 4
+        color: Theme.withAlpha(Theme.text, 0.1)
+        border.color: Theme.withAlpha(Theme.text, 0.22)
+        scale: dragging ? 1.06 : 1
+
+        Behavior on x {
+            enabled: !bubble.dragging
+            SpringAnimation { spring: 4; damping: 0.32 }
+        }
+        Behavior on width { NumberAnimation { duration: Theme.anim; easing.type: Theme.easing } }
+        Behavior on scale { NumberAnimation { duration: Theme.animFast; easing.type: Theme.easing } }
     }
 
     RowLayout {
+        id: row
         anchors.fill: parent
         anchors.leftMargin: Theme.spacing
         anchors.rightMargin: Theme.spacing
         spacing: 0
+
+        DragHandler {
+            id: barDrag
+            property real fingerX: 0
+            enabled: SettingsController.glassOn && !root.fidget
+            target: null
+            yAxis.enabled: false
+            grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType
+            onCentroidChanged: if (active) fingerX = centroid.position.x
+            onActiveChanged: {
+                if (active)
+                    return
+                const buttons = row.children.filter((child) => child.navButton === true && child.visible)
+                const pick = LayoutWrap.buttonToOpen(fingerX, buttons.map((b) => b.x + b.width / 2),
+                                                     buttons.indexOf(root.openButton))
+                if (pick >= 0)
+                    buttons[pick].clicked()
+            }
+        }
 
         Repeater {
             model: root.panels
@@ -188,10 +241,11 @@ Rectangle {
         }
     }
 
-    // An icon in a pill (filled while active) over its name.
+    // An icon over its name, both in the accent colour while active.
     component NavButton: AbstractButton {
         id: button
 
+        readonly property bool navButton: true
         property string iconName
         property string label
         property string tip
@@ -206,6 +260,15 @@ Rectangle {
         ToolTip.visible: hovered && tip !== ""
         ToolTip.text: tip
         ToolTip.delay: 600
+
+        onActiveChanged: {
+            if (active)
+                root.openButton = button
+            else if (root.openButton === button)
+                root.openButton = null
+        }
+        Component.onCompleted: if (active) root.openButton = button
+        Component.onDestruction: if (root.openButton === button) root.openButton = null
 
         Rectangle {
             visible: button.divider
@@ -222,15 +285,11 @@ Rectangle {
                 id: pill
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 8
-                // The active pill grows out from the icon; hovering shows a smaller one.
-                width: button.active ? 56 : button.hovered ? 44 : 28
+                width: 28
                 height: 28
-                radius: height / 2
-                color: button.active ? Theme.accentSoft : button.hovered ? Theme.hover : "transparent"
+                color: "transparent"
                 scale: button.pressed ? 0.92 : 1
 
-                Behavior on width { NumberAnimation { duration: Theme.animSlow; easing.type: Theme.easingBack } }
-                Behavior on color { ColorAnimation { duration: Theme.anim } }
                 Behavior on scale { NumberAnimation { duration: Theme.animFast; easing.type: Theme.easing } }
 
                 Icon {

@@ -163,10 +163,6 @@ Rectangle {
     radius: Theme.radiusCard
     border.color: Theme.border
 
-    GlassBackdrop {
-        radius: root.radius
-    }
-
 
     ColumnLayout {
         anchors.fill: parent
@@ -181,6 +177,10 @@ Rectangle {
             color: Theme.fillSoft
             topLeftRadius: Theme.radiusCard - 1
             topRightRadius: Theme.radiusCard - 1
+
+            HeaderGlass {
+                scrollArea: root
+            }
 
             RowLayout {
                 anchors.fill: parent
@@ -787,6 +787,7 @@ Rectangle {
 
                 ListView {
                     id: folderView
+                    bottomMargin: Util.barsInset
                     visible: !root.gridView(4)
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -1035,6 +1036,7 @@ Rectangle {
 
     component SongList: ListView {
         id: songList
+        bottomMargin: Util.barsInset
         populate: ListPopulate {}
 
         property int list: LocalLibraryController.SongsList
@@ -1079,6 +1081,7 @@ Rectangle {
     // A list of names with their song counts (Artists, Genres).
     component EntryList: ListView {
         id: entries
+        bottomMargin: Util.barsInset
 
         required property int page
         property string note // a line above the list

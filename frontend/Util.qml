@@ -4,8 +4,8 @@ import QtQuick
 // Small helpers shared by the views: time / count formatting and cover addresses.
 QtObject {
     property int openMenus: 0 // menus open now (controls/ThemedMenu.qml)
-    // The blurred backdrop the glass panels show (common/GlassBackdrop.qml); set by Main
-    property Item glassBackdrop: null
+    // Glass: room lists keep at their end, as the window's bars lie over them (Main)
+    property real barsInset: 0
     // Dialogs open now. With a mouse, a click on a list inside a dialog also reaches
     // the TapHandlers behind it, so Main switches everything behind off meanwhile.
     property int openDialogs: 0

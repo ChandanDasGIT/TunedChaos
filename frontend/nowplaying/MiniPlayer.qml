@@ -21,8 +21,16 @@ Rectangle {
     color: Theme.miniPlayer
     border.color: Theme.border
 
+    // Glass: what lies under the bar shows through it, from the window
+    // (`glassBehind`) and the open drawer over it (`glassDrawer`)
+    property Item glassBehind: null
+    property Item glassDrawer: null
+
     GlassBackdrop {
         radius: root.radius
+        behind: root.glassBehind
+        over: root.glassDrawer
+        behindRect: Qt.rect(root.x, root.y, root.width, root.height)
     }
     clip: true
     opacity: shown ? 1 : 0

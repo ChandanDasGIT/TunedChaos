@@ -48,6 +48,7 @@ ColumnLayout {
 
         Flickable {
             id: page
+            bottomMargin: Util.barsInset
             anchors.fill: parent
             contentHeight: shelves.implicitHeight + Theme.padding
             clip: true

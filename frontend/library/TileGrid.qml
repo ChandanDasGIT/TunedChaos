@@ -8,6 +8,7 @@ import QtQuick.Controls
 // index in the list (the tile looks up its own data).
 ListView {
     id: grid
+    bottomMargin: Util.barsInset
 
     property int itemCount: 0
     // { letter: first index } when grouped by letter, else null

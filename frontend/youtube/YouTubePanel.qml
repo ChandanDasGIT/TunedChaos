@@ -60,10 +60,6 @@ Rectangle {
     radius: Theme.radiusCard
     border.color: Theme.border
 
-    GlassBackdrop {
-        radius: root.radius
-    }
-
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 1 // inside the border
@@ -77,6 +73,10 @@ Rectangle {
             color: Theme.fillSoft
             topLeftRadius: Theme.radiusCard - 1
             topRightRadius: Theme.radiusCard - 1
+
+            HeaderGlass {
+                scrollArea: root
+            }
 
             RowLayout {
                 anchors.fill: parent
