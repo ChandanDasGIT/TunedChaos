@@ -557,9 +557,7 @@ Rectangle {
                                       : qsTr("Album: albums keep their own ups and downs, while albums are about equally loud. Songs without stored loudness are measured once, in the background.")
                             }
 
-                            Flow {
-                                Layout.fillWidth: true
-                                spacing: 6
+                            OptionGrid {
 
                                 Repeater {
                                     model: [qsTr("Off"), qsTr("Track"), qsTr("Album")]
@@ -567,6 +565,8 @@ Rectangle {
                                     delegate: PillButton {
                                         required property string modelData
                                         required property int index
+
+                                        Layout.fillWidth: true
 
                                         text: modelData
                                         implicitHeight: 32
@@ -797,9 +797,12 @@ Rectangle {
                                                           : qsTr("System follows your desktop's light or dark setting.")
                             }
 
-                            Flow {
+                            GridLayout {
                                 Layout.fillWidth: true
-                                spacing: 6
+                                columns: 3
+                                columnSpacing: 6
+                                rowSpacing: 6
+                                uniformCellWidths: true
 
                                 Repeater {
                                     model: [
@@ -811,6 +814,7 @@ Rectangle {
                                     delegate: PillButton {
                                         required property var modelData
 
+                                        Layout.fillWidth: true
                                         iconName: modelData.icon
                                         iconSize: 11
                                         text: modelData.name
@@ -827,9 +831,15 @@ Rectangle {
                                 description: qsTr("Cover art takes the playing song's colours; the others keep one colour.")
                             }
 
-                            Flow {
+                            // Equal columns, as many as the widest name fits
+                            GridLayout {
+                                id: themeGrid
+                                property real widest: 0
                                 Layout.fillWidth: true
-                                spacing: 6
+                                columns: Math.max(1, Math.floor((width + columnSpacing) / (widest + columnSpacing)))
+                                columnSpacing: 6
+                                rowSpacing: 6
+                                uniformCellWidths: true
 
                                 Repeater {
                                     model: SettingsController.colorThemes
@@ -837,6 +847,9 @@ Rectangle {
                                     delegate: PillButton {
                                         id: themePill
                                         required property var modelData
+
+                                        Layout.fillWidth: true
+                                        Component.onCompleted: themeGrid.widest = Math.max(themeGrid.widest, implicitWidth)
 
                                         text: modelData.name
                                         implicitHeight: 32
@@ -874,9 +887,12 @@ Rectangle {
                                 description: qsTr("Makes everything bigger or smaller: text, buttons, panels. Takes effect when the app starts again.")
                             }
 
-                            Flow {
+                            GridLayout {
                                 Layout.fillWidth: true
-                                spacing: 6
+                                columns: 5
+                                columnSpacing: 6
+                                rowSpacing: 6
+                                uniformCellWidths: true
 
                                 Repeater {
                                     model: [0.9, 1.0, 1.1, 1.25, 1.5]
@@ -884,6 +900,7 @@ Rectangle {
                                     delegate: PillButton {
                                         required property real modelData
 
+                                        Layout.fillWidth: true
                                         text: Math.round(modelData * 100) + "%"
                                         implicitHeight: 32
                                         active: Math.abs(SettingsController.interfaceScale - modelData) < 0.01
@@ -929,15 +946,15 @@ Rectangle {
                                 description: qsTr("Lists scroll on under the bars and the panel headers, which show them through the glass.")
                             }
 
-                            Flow {
-                                Layout.fillWidth: true
-                                spacing: 6
+                            OptionGrid {
 
                                 Repeater {
                                     model: SettingsController.glassModes
 
                                     delegate: PillButton {
                                         required property var modelData
+
+                                        Layout.fillWidth: true
 
                                         text: modelData.name
                                         implicitHeight: 32
@@ -1053,9 +1070,7 @@ Rectangle {
                                 }
                             }
 
-                            Flow {
-                                Layout.fillWidth: true
-                                spacing: 6
+                            OptionGrid {
                                 enabled: SettingsController.visualizerEnabled
                                 opacity: enabled || Util.openDialogs > 0 ? 1 : 0.4
 
@@ -1067,6 +1082,8 @@ Rectangle {
                                     delegate: PillButton {
                                         required property string modelData
                                         required property int index
+
+                                        Layout.fillWidth: true
 
                                         text: modelData
                                         implicitHeight: 32
@@ -1409,9 +1426,7 @@ Rectangle {
                                 description: qsTr("English letters: the song's own words written in English letters (e.g. “Aankhen band kar ke”), not a translation.")
                             }
 
-                            Flow {
-                                Layout.fillWidth: true
-                                spacing: 6
+                            OptionGrid {
 
                                 Repeater {
                                     model: [qsTr("Original script"), qsTr("English letters")]
@@ -1419,6 +1434,8 @@ Rectangle {
                                     delegate: PillButton {
                                         required property string modelData
                                         required property int index
+
+                                        Layout.fillWidth: true
 
                                         text: modelData
                                         implicitHeight: 32
@@ -1445,9 +1462,7 @@ Rectangle {
                                 description: qsTr("Pick the browser where you're signed in; yt-dlp reads your library through it. The app never sees your password. Close that browser if reading fails.")
                             }
 
-                            Flow {
-                                Layout.fillWidth: true
-                                spacing: 6
+                            OptionGrid {
 
                                 Repeater {
                                     model: [
@@ -1463,6 +1478,8 @@ Rectangle {
 
                                     delegate: PillButton {
                                         required property var modelData
+
+                                        Layout.fillWidth: true
 
                                         text: modelData.name
                                         implicitHeight: 32
@@ -1509,15 +1526,15 @@ Rectangle {
                                 description: SettingsController.ytQualityDescription
                             }
 
-                            Flow {
-                                Layout.fillWidth: true
-                                spacing: 6
+                            OptionGrid {
 
                                 Repeater {
                                     model: SettingsController.ytQualities
 
                                     delegate: PillButton {
                                         required property var modelData
+
+                                        Layout.fillWidth: true
 
                                         text: modelData.name
                                         implicitHeight: 32
@@ -1858,15 +1875,15 @@ Rectangle {
                                 description: qsTr("What opens when the app starts and what you come back to when a panel closes. On the bottom bar the player takes its place.")
                             }
 
-                            Flow {
-                                Layout.fillWidth: true
-                                spacing: 6
+                            OptionGrid {
 
                                 Repeater {
                                     model: root.android ? root.defaultChoices : []
 
                                     delegate: PillButton {
                                         required property string modelData
+
+                                        Layout.fillWidth: true
 
                                         text: root.panelNames[modelData]
                                         implicitHeight: 32
@@ -1888,15 +1905,15 @@ Rectangle {
                                 description: qsTr("What you see when the app opens.")
                             }
 
-                            Flow {
-                                Layout.fillWidth: true
-                                spacing: 6
+                            OptionGrid {
 
                                 Repeater {
                                     model: root.startChoices
 
                                     delegate: PillButton {
                                         required property string modelData
+
+                                        Layout.fillWidth: true
 
                                         text: root.panelNames[modelData]
                                         implicitHeight: 32
@@ -1954,15 +1971,15 @@ Rectangle {
                                            : qsTr("Pausing in %1").arg(Util.formatTime(SleepTimerController.remainingMs))
                             }
 
-                            Flow {
-                                Layout.fillWidth: true
-                                spacing: 6
+                            OptionGrid {
 
                                 Repeater {
                                     model: [15, 30, 45, 60, 90]
 
                                     delegate: PillButton {
                                         required property int modelData
+
+                                        Layout.fillWidth: true
 
                                         text: qsTr("%1 min").arg(modelData)
                                         implicitHeight: 32
@@ -2008,9 +2025,7 @@ Rectangle {
                                 }
                             }
 
-                            Flow {
-                                Layout.fillWidth: true
-                                spacing: 6
+                            OptionGrid {
 
                                 Repeater {
                                     model: [
@@ -2022,6 +2037,8 @@ Rectangle {
 
                                     delegate: PillButton {
                                         required property var modelData
+
+                                        Layout.fillWidth: true
 
                                         text: modelData.name
                                         implicitHeight: 32
@@ -2472,6 +2489,20 @@ Rectangle {
 
     // A rounded card with a small accent heading.
     // One seek bar's choices: its animation and its thumb.
+    // Choices as equal-width buttons filling the row: as many columns as the
+    // widest one fits (all in one row when they fit); a short last row stays left.
+    // Each button sets Layout.fillWidth.
+    component OptionGrid: GridLayout {
+        readonly property var buttons: children.filter((child) => !(child instanceof Repeater) && child.visible)
+        readonly property real widest: Math.max(0, ...buttons.map((button) => button.implicitWidth))
+
+        Layout.fillWidth: true
+        columns: Math.max(1, Math.min(buttons.length, Math.floor((width + columnSpacing) / (widest + columnSpacing))))
+        columnSpacing: 6
+        rowSpacing: 6
+        uniformCellWidths: true
+    }
+
     component SeekbarOptions: ColumnLayout {
         id: options
 
@@ -2488,9 +2519,7 @@ Rectangle {
             description: options.styleDescription
         }
 
-        Flow {
-            Layout.fillWidth: true
-            spacing: 6
+        OptionGrid {
 
             Repeater {
                 model: [
@@ -2500,6 +2529,8 @@ Rectangle {
 
                 delegate: PillButton {
                     required property var modelData
+
+                    Layout.fillWidth: true
 
                     text: modelData.name
                     implicitHeight: 32
@@ -2515,9 +2546,7 @@ Rectangle {
             description: options.thumbDescription
         }
 
-        Flow {
-            Layout.fillWidth: true
-            spacing: 6
+        OptionGrid {
 
             Repeater {
                 model: [
@@ -2537,6 +2566,8 @@ Rectangle {
                     id: thumbChoice
 
                     required property var modelData
+
+                    Layout.fillWidth: true
                     readonly property bool chosen: SettingsController[options.thumbSetting] === modelData.id
 
                     implicitWidth: 52

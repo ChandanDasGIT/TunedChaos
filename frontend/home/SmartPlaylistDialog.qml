@@ -129,18 +129,22 @@ Popup {
             placeholderText: qsTr("Name")
         }
 
-        // All or any
-        Flow {
+        // All or any, equal halves
+        GridLayout {
             Layout.fillWidth: true
-            spacing: 6
+            columns: 2
+            columnSpacing: 6
+            uniformCellWidths: true
 
             PillButton {
+                Layout.fillWidth: true
                 text: qsTr("All rules match")
                 implicitHeight: 30
                 active: root.matchAll
                 onClicked: root.matchAll = true
             }
             PillButton {
+                Layout.fillWidth: true
                 text: qsTr("Any rule matches")
                 implicitHeight: 30
                 active: !root.matchAll
