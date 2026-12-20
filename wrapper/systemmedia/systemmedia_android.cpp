@@ -4,7 +4,7 @@
 #include "wrapper/systemmedia/systemmedia.h"
 
 #include "backend/library/track/track.h"
-#include "backend/network/httpclient/httpclient.h"
+#include "backend/common/coverfetch.h"
 #include "wrapper/albumart/covercontroller.h"
 #include "wrapper/files/files.h"
 #include "wrapper/player/playercontroller.h"
@@ -111,7 +111,7 @@ SystemMedia::SystemMedia(PlayerController *player, PlaylistController *playlist,
             QThreadPool::globalInstance()->start([self, source, thumbnail] {
                 std::vector<unsigned char> data;
                 if (!thumbnail.isEmpty()) {
-                    const HttpResponse response = HttpClient::get(thumbnail.toStdString(), {}, 10000);
+                    const HttpResponse response = CoverFetch::get(thumbnail.toStdString(), 10000);
                     if (response.ok())
                         data.assign(response.body.begin(), response.body.end());
                 } else if (!source.isEmpty()) {

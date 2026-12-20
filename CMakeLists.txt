@@ -107,6 +107,8 @@ add_library(backend STATIC
     backend/library/scanner/scanner.cpp
     backend/library/scanner/scanner.h
     backend/library/track/track.h
+    backend/common/coverfetch.cpp
+    backend/common/coverfetch.h
     backend/backup/backuparchive/backuparchive.cpp
     backend/backup/backuparchive/backuparchive.h
     backend/loudness/loudnessmeter/loudnessmeter.cpp

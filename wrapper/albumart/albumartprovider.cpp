@@ -3,7 +3,7 @@
 #include "wrapper/albumart/covercontroller.h"
 
 #include "backend/library/metadata/metadata.h"
-#include "backend/network/httpclient/httpclient.h"
+#include "backend/common/coverfetch.h"
 
 #include <QImage>
 #include <QPainter>
@@ -91,7 +91,7 @@ QImage AlbumArtProvider::requestImage(const QString &id, QSize *size, const QSiz
     QImage image;
     if (path.startsWith(QLatin1String("https://"))) {
         // YouTube thumbnail
-        const HttpResponse response = HttpClient::get(path.toStdString(), {}, 15000);
+        const HttpResponse response = CoverFetch::get(path.toStdString(), 15000);
         if (response.ok())
             image.loadFromData(reinterpret_cast<const uchar *>(response.body.data()), qsizetype(response.body.size()));
     } else {

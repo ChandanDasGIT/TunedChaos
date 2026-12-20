@@ -1,6 +1,6 @@
 #include "wrapper/notifications/notificationcontroller.h"
 
-#include "backend/network/httpclient/httpclient.h"
+#include "backend/common/coverfetch.h"
 #include "backend/youtube/streamresolver/streamresolver.h"
 #include "wrapper/albumart/covercontroller.h"
 #include "wrapper/player/playercontroller.h"
@@ -53,7 +53,7 @@ QString NotificationController::saveCover(const QString &path, const QString &th
 {
     std::vector<unsigned char> bytes;
     if (thumbnail.startsWith(QLatin1String("https://")) || thumbnail.startsWith(QLatin1String("http://"))) {
-        const HttpResponse response = HttpClient::get(thumbnail.toStdString(), {}, 10000);
+        const HttpResponse response = CoverFetch::get(thumbnail.toStdString(), 10000);
         if (response.ok())
             bytes.assign(response.body.begin(), response.body.end());
     } else if (!path.isEmpty() && !StreamResolver::isRemote(path.toStdString())) {

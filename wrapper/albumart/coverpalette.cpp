@@ -3,7 +3,7 @@
 #include "wrapper/albumart/covercontroller.h"
 
 #include "backend/library/metadata/metadata.h"
-#include "backend/network/httpclient/httpclient.h"
+#include "backend/common/coverfetch.h"
 #include "wrapper/player/playercontroller.h"
 #include "wrapper/playlist/playlistcontroller.h"
 
@@ -87,7 +87,7 @@ void CoverPalette::update()
     m_pool.start([this, source, thumbnail, generation] {
         QImage image;
         if (!thumbnail.isEmpty()) {
-            const HttpResponse response = HttpClient::get(thumbnail.toStdString(), {}, 15000);
+            const HttpResponse response = CoverFetch::get(thumbnail.toStdString(), 15000);
             if (response.ok())
                 image.loadFromData(reinterpret_cast<const uchar *>(response.body.data()), qsizetype(response.body.size()));
         } else {

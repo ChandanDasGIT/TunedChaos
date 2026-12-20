@@ -2,7 +2,7 @@
 
 #include "wrapper/files/files.h"
 #include "backend/library/metadata/metadata.h"
-#include "backend/network/httpclient/httpclient.h"
+#include "backend/common/coverfetch.h"
 #include "wrapper/player/playercontroller.h"
 #include "wrapper/playlist/playlistcontroller.h"
 
@@ -392,7 +392,7 @@ void MprisPlayerInterface::updateArt()
     QPointer<MprisPlayerInterface> self(this);
     QThreadPool::globalInstance()->start([self, source, thumbnail, generation] {
         std::vector<unsigned char> data;
-        const HttpResponse response = HttpClient::get(thumbnail.toStdString(), {}, 15000);
+        const HttpResponse response = CoverFetch::get(thumbnail.toStdString(), 15000);
         if (response.ok())
             data.assign(response.body.begin(), response.body.end());
         const QString file = writeCoverFile(source, data);
