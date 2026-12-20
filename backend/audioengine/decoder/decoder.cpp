@@ -131,7 +131,11 @@ bool Decoder::probe(const std::string &path, AudioInfo &info)
             if (const char *name = av_get_sample_fmt_name(AVSampleFormat(par->format)))
                 info.sampleFormat = name;
 
-            info.bitrate = par->bit_rate > 0 ? par->bit_rate : format->bit_rate;
+            // FFmpeg 6 reports YouTube's AAC streams (fragmented MP4) at about 6 kbps
+            // while the whole file is 129: a track far below its file is a wrong
+            // number. (A file can be above its track, by a large embedded cover.)
+            const bool trackKnown = par->bit_rate > 0 && par->bit_rate * 4 >= format->bit_rate;
+            info.bitrate = trackKnown ? par->bit_rate : format->bit_rate;
             info.sampleRate = par->sample_rate;
             info.channels = par->ch_layout.nb_channels;
             info.bitsPerSample = par->bits_per_raw_sample > 0 ? par->bits_per_raw_sample
