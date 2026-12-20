@@ -88,7 +88,10 @@ Rectangle {
 
                 Image {
                     anchors.fill: parent
-                    source: Util.coverSource(PlayerController.source, PlaylistController.currentThumbnail)
+                    source: {
+                        const cover = Util.coverSource(PlayerController.source, PlaylistController.currentThumbnail)
+                        return cover === "" ? "" : cover + (cover.includes("?") ? "&" : "?") + "player=1" // the player's own cover
+                    }
                     sourceSize: Qt.size(88, 88)
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true

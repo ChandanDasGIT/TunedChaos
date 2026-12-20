@@ -5,11 +5,18 @@
 #include "backend/library/metadata/metadata.h"
 #include "backend/common/coverfetch.h"
 
+#include <QGuiApplication>
+#include <QHash>
 #include <QImage>
+#include <QMutex>
 #include <QPainter>
+#include <QQuickItem>
+#include <QQuickWindow>
 #include <QUrl>
 
 #include <cmath>
+#include <future>
+#include <tuple>
 
 namespace {
 
@@ -68,15 +75,17 @@ QImage riverCover(const QImage &square, qreal aspect)
     return image;
 }
 
-} // namespace
 
-AlbumArtProvider::AlbumArtProvider()
-    : QQuickImageProvider(QQuickImageProvider::Image,
-                          QQmlImageProviderBase::ForceAsynchronousImageLoading)
+// "No cover": a 1x1 transparent image (a null image would make Qt log a warning).
+QImage noCover()
 {
+    QImage image(1, 1, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    return image;
 }
 
-QImage AlbumArtProvider::requestImage(const QString &id, QSize *size, const QSize &requestedSize)
+// The cover for an image://albumart id, as QML asked for it (on the queue's thread).
+QImage loadCover(const QString &id, const QSize &requestedSize)
 {
     // "?r=<n>" after the encoded path only makes QML ask again once a cover was found;
     // "round=1" there asks for a circle (artists).
@@ -86,12 +95,14 @@ QImage AlbumArtProvider::requestImage(const QString &id, QSize *size, const QSiz
     const bool sharp = query.contains(QLatin1String("square=1"));
     // "river=<width / height in thousandths>": see riverCover().
     const int river = query.section(QLatin1String("river="), 1).section(QLatin1Char('&'), 0, 0).toInt();
+    // "player=1": the player's own covers (CoverFetch gets those larger)
+    const bool player = query.contains(QLatin1String("player=1"));
     const QString path = QUrl::fromPercentEncoding(id.section(QLatin1Char('?'), 0, 0).toUtf8());
 
     QImage image;
     if (path.startsWith(QLatin1String("https://"))) {
         // YouTube thumbnail
-        const HttpResponse response = CoverFetch::get(path.toStdString(), 15000);
+        const HttpResponse response = CoverFetch::get(path.toStdString(), 15000, player);
         if (response.ok())
             image.loadFromData(reinterpret_cast<const uchar *>(response.body.data()), qsizetype(response.body.size()));
     } else {
@@ -100,16 +111,154 @@ QImage AlbumArtProvider::requestImage(const QString &id, QSize *size, const QSiz
             image.loadFromData(data.data(), qsizetype(data.size()));
     }
     if (image.isNull()) {
-        // "No cover": a 1x1 transparent image (a null image would make Qt log a warning).
-        image = QImage(1, 1, QImage::Format_ARGB32_Premultiplied);
-        image.fill(Qt::transparent);
+        image = noCover();
     } else {
         image = roundedSquare(image, requestedSize, circle, sharp);
         if (river > 0)
             image = riverCover(image, river / 1000.0);
     }
 
-    if (size)
-        *size = image.size();
     return image;
+}
+
+// An id or a picture's source with its percent-encoding undone, so both read alike.
+QString plainKey(const QString &id)
+{
+    return QUrl::fromPercentEncoding(id.toUtf8());
+}
+
+// Where the pictures showing these covers are (GUI thread): the best place of
+// each cover's pictures, on screen before off screen, then the highest.
+std::vector<CoverQueue::Place> placesOf(const std::vector<std::string> &keys)
+{
+    std::vector<CoverQueue::Place> places(keys.size());
+    QHash<QString, std::vector<size_t>> wanted;
+    for (size_t i = 0; i < keys.size(); ++i)
+        wanted[plainKey(QString::fromStdString(keys[i]))].push_back(i);
+
+    for (QWindow *topLevel : QGuiApplication::topLevelWindows()) {
+        auto *window = qobject_cast<QQuickWindow *>(topLevel);
+        if (!window || !window->contentItem())
+            continue;
+        const QRectF windowRect(QPointF(0, 0), window->size());
+        std::vector<QQuickItem *> stack{window->contentItem()};
+        while (!stack.empty()) {
+            QQuickItem *item = stack.back();
+            stack.pop_back();
+            const QList<QQuickItem *> children = item->childItems();
+            stack.insert(stack.end(), children.begin(), children.end());
+            if (!item->inherits("QQuickImageBase"))
+                continue;
+            const QUrl source = item->property("source").toUrl();
+            if (source.scheme() != QLatin1String("image") || source.host() != QLatin1String("albumart"))
+                continue;
+            const auto it = wanted.constFind(
+                plainKey(source.toString(QUrl::RemoveScheme | QUrl::RemoveAuthority | QUrl::FullyEncoded).mid(1)));
+            if (it == wanted.constEnd())
+                continue;
+
+            const QRectF full = item->mapRectToScene(item->boundingRect());
+            QRectF seen = full & windowRect;
+            for (QQuickItem *parent = item->parentItem(); parent && !seen.isEmpty(); parent = parent->parentItem()) {
+                if (parent->clip())
+                    seen &= parent->mapRectToScene(parent->boundingRect());
+            }
+            CoverQueue::Place place;
+            place.known = true;
+            place.onScreen = window->isVisible() && item->isVisible() && !seen.isEmpty();
+            place.top = full.top();
+            place.left = full.left();
+            for (const size_t i : *it) {
+                const CoverQueue::Place &now = places[i];
+                if (!now.known || std::make_tuple(!place.onScreen, place.top, place.left)
+                                      < std::make_tuple(!now.onScreen, now.top, now.left))
+                    places[i] = place;
+            }
+        }
+    }
+    return places;
+}
+
+class AlbumArtResponse : public QQuickImageResponse
+{
+public:
+    QQuickTextureFactory *textureFactory() const override
+    {
+        QMutexLocker lock(&m_mutex);
+        return QQuickTextureFactory::textureFactoryForImage(m_image);
+    }
+
+    void cancel() override
+    {
+        std::shared_ptr<CoverQueue> queue;
+        uint64_t job;
+        {
+            QMutexLocker lock(&m_mutex);
+            queue = m_queue.lock();
+            job = m_job;
+        }
+        if (queue && job)
+            queue->cancel(job);
+    }
+
+    void queued(const std::shared_ptr<CoverQueue> &queue, uint64_t job)
+    {
+        QMutexLocker lock(&m_mutex);
+        m_queue = queue;
+        m_job = job;
+    }
+
+    // Once, from any thread; Qt deletes the response after this.
+    void deliver(const QImage &image)
+    {
+        {
+            QMutexLocker lock(&m_mutex);
+            m_image = image;
+        }
+        emit finished();
+    }
+
+private:
+    mutable QMutex m_mutex;
+    QImage m_image;
+    std::weak_ptr<CoverQueue> m_queue;
+    uint64_t m_job = 0;
+};
+
+} // namespace
+
+AlbumArtProvider::AlbumArtProvider()
+    : m_closing(std::make_shared<std::atomic<bool>>(false))
+{
+    // The queue asks the GUI thread where the pictures are, waiting until it
+    // answers or the app closes.
+    m_queue = std::make_shared<CoverQueue>([closing = m_closing](const std::vector<std::string> &keys) {
+        auto answer = std::make_shared<std::promise<std::vector<CoverQueue::Place>>>();
+        std::future<std::vector<CoverQueue::Place>> places = answer->get_future();
+        QMetaObject::invokeMethod(qApp, [keys, answer] { answer->set_value(placesOf(keys)); }, Qt::QueuedConnection);
+        while (places.wait_for(std::chrono::milliseconds(50)) != std::future_status::ready) {
+            if (*closing)
+                return std::vector<CoverQueue::Place>();
+        }
+        return places.get();
+    });
+}
+
+AlbumArtProvider::~AlbumArtProvider()
+{
+    *m_closing = true;
+    m_queue.reset();
+}
+
+QQuickImageResponse *AlbumArtProvider::requestImageResponse(const QString &id, const QSize &requestedSize)
+{
+    auto *response = new AlbumArtResponse;
+    const bool player = id.section(QLatin1Char('?'), 1).contains(QLatin1String("player=1"));
+    const uint64_t job = m_queue->add(
+        id.toStdString(), player, [response, id, requestedSize] { response->deliver(loadCover(id, requestedSize)); },
+        [response] { response->deliver(noCover()); });
+    // (Qt deletes a response later on this thread, so it's still here even if
+    // the job already ran.)
+    response->queued(m_queue, job);
+    return response;
 }

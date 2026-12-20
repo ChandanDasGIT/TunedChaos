@@ -21,11 +21,14 @@ Item {
     readonly property bool full: spread >= 1
 
     readonly property string sourceUrl: {
-        const url = Util.coverSource(path, thumbnail)
-        if (url === "" || !full)
+        const cover = Util.coverSource(path, thumbnail)
+        if (cover === "")
+            return cover
+        const url = cover + (cover.includes("?") ? "&" : "?") + "player=1" // the player's own cover
+        if (!full)
             return url
         const shape = Math.round(1000 * (width + 2 * bleedSide) / Math.max(1, height + bleedTop))
-        return url + (url.includes("?") ? "&" : "?") + "square=1&river=" + shape
+        return url + "&square=1&river=" + shape
     }
     readonly property real radius: full ? 0 : width * 0.04 // matches the provider's corner radius
     // Which image is showing: 0 / 1, or -1 for the placeholder.

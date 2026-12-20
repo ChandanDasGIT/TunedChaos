@@ -109,6 +109,8 @@ add_library(backend STATIC
     backend/library/track/track.h
     backend/common/coverfetch.cpp
     backend/common/coverfetch.h
+    backend/albumart/coverqueue.cpp
+    backend/albumart/coverqueue.h
     backend/backup/backuparchive/backuparchive.cpp
     backend/backup/backuparchive/backuparchive.h
     backend/loudness/loudnessmeter/loudnessmeter.cpp

@@ -19,17 +19,29 @@ std::string ytimgVideoId(const std::string &url)
 
 } // namespace
 
-HttpResponse CoverFetch::get(const std::string &url, long timeoutMs)
+HttpResponse CoverFetch::get(const std::string &url, long timeoutMs, bool large)
 {
-    HttpResponse response = HttpClient::get(url, {}, timeoutMs);
-    if (!response.ok() || !isWebp(response.body))
-        return response;
     const std::string id = ytimgVideoId(url);
-    if (id.empty())
+    const auto video = [&](const char *name) {
+        return HttpClient::get("https://i.ytimg.com/vi/" + id + "/" + name + ".jpg", {}, timeoutMs);
+    };
+    // The player's covers: the video's 1280x720 cover (no black bars) when it has one
+    bool triedLarge = false;
+    if (large && !id.empty()) {
+        HttpResponse big = video("hq720");
+        if (big.ok())
+            return big;
+        triedLarge = true;
+    }
+
+    HttpResponse response = HttpClient::get(url, {}, timeoutMs);
+    if (!response.ok() || !isWebp(response.body) || id.empty())
         return response;
-    // 1280x720 without black bars; some older videos lack it: then 320x180, there for every video
+    // WebP: 1280x720; some older videos lack it: then 320x180, there for every video
     for (const char *name : {"hq720", "mqdefault"}) {
-        HttpResponse jpeg = HttpClient::get("https://i.ytimg.com/vi/" + id + "/" + name + ".jpg", {}, timeoutMs);
+        if (triedLarge && std::string(name) == "hq720")
+            continue;
+        HttpResponse jpeg = video(name);
         if (jpeg.ok())
             return jpeg;
     }
