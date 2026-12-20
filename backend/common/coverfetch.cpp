@@ -27,7 +27,11 @@ HttpResponse CoverFetch::get(const std::string &url, long timeoutMs)
     const std::string id = ytimgVideoId(url);
     if (id.empty())
         return response;
-    // 320x180, no black bars, there for every video
-    HttpResponse jpeg = HttpClient::get("https://i.ytimg.com/vi/" + id + "/mqdefault.jpg", {}, timeoutMs);
-    return jpeg.ok() ? jpeg : response;
+    // 1280x720 without black bars; some older videos lack it: then 320x180, there for every video
+    for (const char *name : {"hq720", "mqdefault"}) {
+        HttpResponse jpeg = HttpClient::get("https://i.ytimg.com/vi/" + id + "/" + name + ".jpg", {}, timeoutMs);
+        if (jpeg.ok())
+            return jpeg;
+    }
+    return response;
 }
