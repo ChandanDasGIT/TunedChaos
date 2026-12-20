@@ -994,10 +994,10 @@ ApplicationWindow {
     // Whenever the player is out of sight (pushed out in the half layout, or
     // covered by a panel at phone size), a floating mini player above the
     // navigation bar stands in for it; tap the cover or title to bring it back.
-    // (A panel let go to close counts as closed: what it covered shouldn't wait for it.)
-    readonly property bool queueDrawerOpen: playlistDrawer.visible && !playlistPull.closing
-    readonly property bool youtubeDrawerOpen: youtubeDrawer.visible && !youtubePull.closing
-    readonly property bool libraryDrawerOpen: libraryDrawer.visible && !libraryPull.closing
+    // (A panel let go or sliding away counts as closed: what it covered shouldn't wait for it.)
+    readonly property bool queueDrawerOpen: playlistDrawer.visible && !playlistDrawer.leaving && !playlistPull.closing
+    readonly property bool youtubeDrawerOpen: youtubeDrawer.visible && !youtubeDrawer.leaving && !youtubePull.closing
+    readonly property bool libraryDrawerOpen: libraryDrawer.visible && !libraryDrawer.leaving && !libraryPull.closing
     readonly property bool homeSheetOpen: homeSheet.shown && !homePull.closing
     readonly property bool settingsSheetOpen: settingsSheet.shown && !settingsPull.closing
     readonly property bool anyDrawerOpen: queueDrawerOpen || youtubeDrawerOpen || libraryDrawerOpen
@@ -1300,8 +1300,11 @@ ApplicationWindow {
         enter: Transition {
             NumberAnimation { property: "position"; to: 1.0; duration: Theme.animPanel; easing.type: Theme.easingPanel }
         }
+        // Closing: slides down as Settings and Home do (DrawerCard neither fades nor shrinks)
+        readonly property bool leaving: exitTransition.running
         exit: Transition {
-            NumberAnimation { property: "position"; to: 0.0; duration: Theme.anim; easing.type: Easing.OutCubic }
+            id: exitTransition
+            NumberAnimation { property: "position"; to: 0.0; duration: Theme.animPanel; easing.type: Theme.easingPanel }
         }
     }
 
@@ -1396,10 +1399,10 @@ ApplicationWindow {
         anchors.rightMargin: Theme.cardGap + window.safeRight
         radius: Theme.radiusCard
         color: SettingsController.glassOn ? "transparent" : window.cardColor
-        scale: 0.96 + 0.04 * drawer.position
+        scale: drawer.leaving ? 1 : 0.96 + 0.04 * drawer.position
 
         PanelGlass {}
-        opacity: 0.4 + 0.6 * drawer.position
+        opacity: drawer.leaving ? 1 : 0.4 + 0.6 * drawer.position
     }
 
     // Drag & drop folders anywhere on the window, also over open drawers and
